@@ -5,7 +5,7 @@ import hashlib
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from app.campaigns import EV_PERMITS, MY_ELECTRICAL_PERMIT, SEO_WEBSITES
+from app.campaigns import BEFORE_THEY_SELL, EV_PERMITS, MY_ELECTRICAL_PERMIT, SEO_WEBSITES
 
 ROTATE = "rotate"
 BEST = "best"
@@ -30,6 +30,12 @@ ANGLES: dict[str, tuple[Angle, ...]] = {
         Angle("panel_closer", "200A Upgrade Closer", "Positions NEC 220 load calc + panel schedule to close 100A-to-200A upgrade bids + 1 free credit. No link."),
         Angle("night_drafting", "No-Sub Evening Relief", "Contrasts outside drafters & night drafting with pay-per-packet plans + 1 free credit & 3-for-1 offer. No link."),
     ),
+    BEFORE_THEY_SELL: (
+        Angle("before_listing", "Before the listing", "Sellers leave public records before they list; ranked weekly with the reason behind each score. Offers a sample briefing. No link."),
+        Angle("signal_question", "Signal question", "Asks how they catch one specific record (remodel permit, stalled permit, SB 9 lot split) today. Offers a sample briefing. No link."),
+        Angle("monday_list", "Monday list", "Paints the deliverable: a short ranked list every Monday with the record behind each score. Offers a sample briefing. No link."),
+        Angle("not_leads", "Not a lead list", "Contrasts shared or bought leads with a territory feed scored by readable rules, no per-lead pricing. Offers a sample briefing. No link."),
+    ),
     SEO_WEBSITES: (
         Angle("chatgpt_pick", "ChatGPT pick", "Names competitors ChatGPT recommends in their city and offers the 3-bullet fix. No link."),
         Angle("competitor_gap", "Competitor gap", "Compares their local service pages/reviews to the #1 competitor in town. No link."),
@@ -44,6 +50,7 @@ RETIRED_LABELS: dict[str, dict[str, str]] = {
         "pro_starter": "Pro 1-free + 3-for-1",
     },
     MY_ELECTRICAL_PERMIT: {},
+    BEFORE_THEY_SELL: {},
     SEO_WEBSITES: {
         "audit_attached": "Audit attached", "leader_vs_you": "Leader vs you",
         "ai_search": "AI / ChatGPT search", "competitor": "Competitor gap", "local_gap": "Local gap",
@@ -54,6 +61,7 @@ RETIRED_LABELS: dict[str, dict[str, str]] = {
 ROTATION = {
     EV_PERMITS: ("sample", "project", "origin"),
     MY_ELECTRICAL_PERMIT: ("pro_starter", "ahj_checklist", "panel_closer", "night_drafting"),
+    BEFORE_THEY_SELL: ("before_listing", "signal_question", "monday_list", "not_leads"),
     SEO_WEBSITES: ("chatgpt_pick", "competitor_gap", "website_draft"),
 }
 

@@ -8,11 +8,12 @@ from typing import Any, Literal
 
 import requests
 
-from app.campaigns import CAMPAIGNS, EV_PERMITS, PERMIT_CAMPAIGNS, PERMIT_JOB_LABELS, get_campaign
+from app.campaigns import BEFORE_THEY_SELL, CAMPAIGNS, EV_PERMITS, PERMIT_CAMPAIGNS, PERMIT_JOB_LABELS, get_campaign
 from app.core.config import Settings, get_settings
 from app.integrations.gmail import GmailDraftClient, GmailDraftError, GmailReadScopeMissingError
 from app.repositories.outreach_board import OutreachBoardRepository
 from app.repositories.outreach_gmail import OutreachGmailRepository
+from app.services import bts_offer
 from app.services.email_angles import angle_label, angle_options
 from app.services.outreach import (
     FOLLOW_UP_GAPS,
@@ -83,6 +84,9 @@ def lead_note(row: dict[str, Any], campaign: str) -> str | None:
         parts = [*proof, brands, f"{row['review_count']} reviews" if row.get("review_count") else None]
         return " · ".join(p for p in parts if p)
     notes = [f"{int(row['review_count']):,} reviews"] if row.get("review_count") is not None else []
+    if campaign == BEFORE_THEY_SELL:
+        segment = bts_offer.SEGMENTS.get(row.get("vertical") or "")
+        return " · ".join([segment.label, *notes] if segment else notes) or None
     if row.get("permit_eligible") and row.get("stage") == "to_prep":
         notes.append("Shows permit work: pitch Permit Packets first")
     return " · ".join(notes) if notes else None

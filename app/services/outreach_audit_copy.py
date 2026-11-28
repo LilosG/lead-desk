@@ -140,6 +140,26 @@ def contact_first_name(
     return stated.capitalize() if stated in _FIRST_NAMES else None
 
 
+def name_led_first_name(business_name: str | None) -> str | None:
+    """'Jessica Moreno, Realtor' -> 'Jessica'. Only for listings named after a person,
+    such as an agent's own Google profile; 'Pacific Homes' gives None."""
+    words = clean_business_name(business_name).split()
+    if len(words) < 2 or not words[0].isalpha():
+        return None
+    # "Kelly Realty Group" is a brand, not Kelly.
+    if words[1].strip(",").lower() in _BRAND_WORDS:
+        return None
+    first = words[0].lower()
+    return first.capitalize() if first in _FIRST_NAMES else None
+
+
+_BRAND_WORDS = frozenset("""
+real realty realtors realtor estate estates homes home properties property group team partners
+associates investments investors capital development developments builders building construction
+land brokerage brokers broker company co
+""".split())
+
+
 def personal_greeting(note: str, first_name: str | None) -> str:
     """Put the contact's name on the greeting line, when we know it."""
     if not first_name:

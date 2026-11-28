@@ -9,7 +9,8 @@ from typing import Any
 from psycopg_pool import ConnectionPool
 
 from app.campaigns import (
-    COOLDOWN_DAYS, EV_PERMITS, MY_ELECTRICAL_PERMIT, PERMIT_CAMPAIGNS, PERMIT_GAP_DAYS, PERMIT_JOBS_SQL,
+    BEFORE_THEY_SELL, BEFORE_THEY_SELL_VERTICALS, COOLDOWN_DAYS, EV_PERMITS, MY_ELECTRICAL_PERMIT,
+    PERMIT_CAMPAIGNS, PERMIT_GAP_DAYS, PERMIT_JOBS_SQL, get_campaign,
 )
 
 # Who the Permit Packets offer can go to. A site that doesn't show permit work
@@ -50,9 +51,13 @@ _ENDED_IN_PERMIT_PACKETS = f"""not exists (
           and pq.campaign_key = '{EV_PERMITS}'
           and ps.stage in ('replied', 'closed')
     )"""
+# Before They Sell goes to agents, brokerages, investors and developers only.
+# The list is a module constant, never user input, so it is inlined.
+_BTS_AUDIENCE = "b.vertical in ({})".format(", ".join(f"'{v}'" for v in BEFORE_THEY_SELL_VERTICALS))
 _LEAD_RULES = {
     EV_PERMITS: f"and {_PERMIT_AUDIENCE}",
     MY_ELECTRICAL_PERMIT: f"and {_PERMIT_AUDIENCE} and {_ENDED_IN_PERMIT_PACKETS}",
+    BEFORE_THEY_SELL: f"and {_BTS_AUDIENCE}",
 }
 
 
@@ -278,7 +283,14 @@ _EV_ORDER = (
 )
 
 
+# The SEO score rewards a weak website, which says nothing about buying seller
+# intelligence. Rank by how established and active the business is.
+_BTS_ORDER = "fit_score desc nulls last, review_count desc nulls last, name"
+
+
 def default_order(campaign: str) -> str:
+    if campaign == BEFORE_THEY_SELL:
+        return _BTS_ORDER
     return _EV_ORDER if campaign in PERMIT_CAMPAIGNS else _SEO_ORDER
 
 
@@ -314,8 +326,9 @@ class OutreachBoardRepository:
         if market:
             where.append("market = %(market)s")
             params["market"] = market
-        # Automate review thresholds: 50+ for Permit Packets, 25+ for SEO & Websites
-        min_reviews = 25
+        # Review floor for leads not yet in the queue, set per campaign. Permit
+        # shops whose site shows permit work count from 10 reviews.
+        min_reviews = int(get_campaign(campaign).min_candidate_reviews)
         where.append(f"(kind <> 'candidate' or coalesce(review_count, 0) >= {min_reviews} or ({campaign in PERMIT_CAMPAIGNS} and coalesce(review_count, 0) >= 10 and jsonb_array_length(coalesce(permit_jobs, '[]'::jsonb)) > 0))")
 
         if qualified_only:
