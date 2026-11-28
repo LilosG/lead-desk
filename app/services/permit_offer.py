@@ -18,6 +18,7 @@ from app.services.outreach_audit_copy import (
 )
 
 PROMPT_VERSION = "permit-offer-v8"
+LABEL = "Permit Packets"
 _EV_WORDS = re.compile(EV_SERVICE_PATTERN, re.I)
 _PERMIT_WORDS = re.compile(PERMIT_JOBS_PATTERN, re.I)
 
@@ -66,6 +67,22 @@ def permit_evidence(context: dict[str, Any]) -> str | None:
         if text and _PERMIT_WORDS.search(text):
             return label
     return None
+
+
+def electrician_block(label: str, context: dict[str, Any]) -> str | None:
+    """Both permit offers are written for electricians only."""
+    if context.get("vertical") != "electrician":
+        return f"{label} is only for electricians."
+    return None
+
+
+def block_reason(context: dict[str, Any]) -> str | None:
+    return electrician_block(LABEL, context)
+
+
+def evidence_note(context: dict[str, Any]) -> str:
+    evidence = permit_evidence(context)
+    return f"Permit work found: {evidence}." if evidence else ""
 
 
 def _joined(items: list[str]) -> str:

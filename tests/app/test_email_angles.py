@@ -254,7 +254,7 @@ def test_best_fit_and_rotation_use_the_website_draft():
 
 def test_best_fit_on_ev_falls_back_to_the_rotation():
     service = OutreachService(object())
-    written = service.write_ev_draft({**LEAD, "campaign_key": EV_PERMITS}, "best")
+    written = service.write_offer_draft({**LEAD, "campaign_key": EV_PERMITS}, "best")
     assert written["angle"] in ROTATION[EV_PERMITS]
 
 

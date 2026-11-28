@@ -297,6 +297,26 @@ VERTICALS = {
         "profile": "real_estate",
         "case_study": None,
     },
+    # The Before They Sell audience beyond agents (app/campaigns.py).
+    "real_estate_brokerage": {
+        "queries": ["real estate brokerage", "real estate broker", "real estate office"],
+        "priority": 3,
+        "profile": "real_estate",
+        "case_study": None,
+    },
+    # Flippers and cash buyers list themselves as "we buy houses" on Google.
+    "real_estate_investor": {
+        "queries": ["we buy houses", "cash home buyers", "real estate investor"],
+        "priority": 3,
+        "profile": "real_estate",
+        "case_study": None,
+    },
+    "real_estate_developer": {
+        "queries": ["real estate developer", "residential developer", "custom home builder"],
+        "priority": 3,
+        "profile": "real_estate",
+        "case_study": None,
+    },
     "med_spa": {
         "queries": ["med spa", "medical spa", "botox clinic"],
         "priority": 3,
