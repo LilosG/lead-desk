@@ -31,10 +31,10 @@ ANGLES: dict[str, tuple[Angle, ...]] = {
         Angle("night_drafting", "No-Sub Evening Relief", "Contrasts outside drafters & night drafting with pay-per-packet plans + 1 free credit & 3-for-1 offer. No link."),
     ),
     BEFORE_THEY_SELL: (
-        Angle("before_listing", "Before the listing", "Sellers leave public records before they list; ranked weekly with the reason behind each score. Offers a sample briefing. No link."),
-        Angle("signal_question", "Signal question", "Asks how they catch one specific record (remodel permit, stalled permit, SB 9 lot split) today. Offers a sample briefing. No link."),
-        Angle("monday_list", "Monday list", "Paints the deliverable: a short ranked list every Monday with the record behind each score. Offers a sample briefing. No link."),
-        Angle("not_leads", "Not a lead list", "Contrasts shared or bought leads with a territory feed scored by readable rules, no per-lead pricing. Offers a sample briefing. No link."),
+        Angle("before_listing", "Before the listing", "Zero-risk drop offering 3 to 5 live 1-page parcel briefs from local public records before the MLS. No link."),
+        Angle("signal_question", "Signal question", "Asks how they catch a specific local trigger (remodel permit, lapsed rental, SB 9/79) today and offers live briefs. No link."),
+        Angle("monday_list", "Precision farming", "Contrasts blind door-knocking, cold lists, or manual GIS work with a targeted Monday briefing and 1-page dossiers. No link."),
+        Angle("not_leads", "Private territory", "Contrasts recycled shared portals and raw exports with a private territory feed, readable rules, and exclusivity. No link."),
     ),
     SEO_WEBSITES: (
         Angle("chatgpt_pick", "ChatGPT pick", "Names competitors ChatGPT recommends in their city and offers the 3-bullet fix. No link."),

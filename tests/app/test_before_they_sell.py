@@ -64,7 +64,8 @@ def test_every_first_touch_is_short_link_free_and_ends_on_the_one_ask(vertical, 
     assert 0 < len(subject) <= 40 and subject == subject.lower()
     assert "http" not in body and "www." not in body and ".com" not in body
     assert "None" not in body + subject
-    assert body.endswith("?") and "sample weekly briefing" in body.splitlines()[-1]
+    last_line = body.splitlines()[-1].lower()
+    assert body.endswith("?") and any(k in last_line for k in ("brief", "example", "briefing"))
     assert "—" not in body and "–" not in body
     expected = CONTACTS[vertical][2]
     assert body.startswith(f"Hi {expected},\n\n") if expected else not body.startswith("Hi ")
@@ -82,10 +83,10 @@ def test_each_segment_gets_its_own_wording():
     broker = bts_offer.write_email(_ctx("real_estate_brokerage"), "before_listing")["body"]
     investor = bts_offer.write_email(_ctx("real_estate_investor"), "before_listing")["body"]
     developer = bts_offer.write_email(_ctx("real_estate_developer"), "before_listing")["body"]
-    assert "remodel permit" in agent and "likeliest sellers" in agent
+    assert "MLS" in agent and "parcel briefs" in agent
     assert "your agents" in broker
-    assert "Off-market deals in San Diego" in investor and "absentee rentals" in investor
-    assert "Development sites in San Diego" in developer
+    assert "San Diego" in investor and "stalled" in investor
+    assert "infill" in developer and "San Diego" in developer
 
 
 def test_sb9_and_sb79_appear_only_for_california():
@@ -110,16 +111,16 @@ def test_copy_makes_no_number_result_or_price_claims():
 
 def test_the_follow_up_is_link_free_and_fits_the_contact():
     named = bts_offer.write_follow_up(_ctx("real_estate_brokerage"), 2)
-    assert named.startswith("Hi Mark,\n\nQuick bump in case this got buried.") and named.endswith("?")
+    assert named.startswith("Hi Mark,\n\nQuick follow-up here.") and named.endswith("?")
     generic = bts_offer.write_follow_up(_ctx("real_estate_investor"), 2)
-    assert generic.startswith("Quick bump on this. Who handles deal sourcing at SoCal Home Buyers?")
+    assert generic.startswith("Circling back on this. Who handles deal sourcing at SoCal Home Buyers?")
     developer = bts_offer.write_follow_up(_ctx("real_estate_developer"), 2)
-    assert "site acquisition at Ridgeline Development" in developer and "ranked parcels" in developer
+    assert "site acquisition at Ridgeline Development" in developer and "parcel briefs" in developer
     # An agent reads their own inbox, so no "who handles" line even with no name.
     agent = bts_offer.write_follow_up(_ctx("real_estate_agent", name="Coastline Realty", to_address="info@c.com"), 2)
-    assert agent.startswith("Quick bump in case this got buried.")
+    assert agent.startswith("Circling back on this.")
     for text in (named, generic, developer, agent):
-        assert "http" not in text and "None" not in text
+        assert "http" not in text and "None" not in text and "—" not in text and "–" not in text
 
 
 def test_an_agents_own_name_on_the_listing_becomes_the_greeting():
@@ -333,7 +334,7 @@ def test_a_draft_is_written_from_the_queue_without_ai(pool, board):
     outreach.generate_draft(item["id"], expected_version=item["version"], angle="signal_question")
     written = outreach.repository.get_item(item["id"])
     assert written["angle"] == "signal_question"
-    assert written["subject"] == "lot splits in san diego"
+    assert written["subject"] == "san diego sb 9 / sb 79"
     assert "Before They Sell, by Lilos Growth" in written["body"]
     assert written["claim_signal"] == "before_they_sell_offer"
     assert set(_rows(board, BEFORE_THEY_SELL, "review")) == {"bts-developer"}
@@ -372,5 +373,5 @@ def test_the_day_3_follow_up_is_signed_before_they_sell(pool):
     gmail = Gmail()
     OutreachService(OutreachRepository(pool), gmail=gmail).draft_follow_up(item)
     body = gmail.created[0]["body"]
-    assert body.startswith("Hi Mark,\n\nQuick bump in case this got buried.")
+    assert body.startswith("Hi Mark,\n\nQuick follow-up here.")
     assert "Before They Sell, by Lilos Growth" in body and "http" not in body
