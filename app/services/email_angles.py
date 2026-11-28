@@ -25,10 +25,10 @@ ANGLES: dict[str, tuple[Angle, ...]] = {
         Angle("origin", "Origin story", "Peer contractor story about passing on permit-heavy jobs until drawing time dropped. No link."),
     ),
     MY_ELECTRICAL_PERMIT: (
-        Angle("pro_starter", "1-Free + 3-for-1 Pack", "Offers 1 free packet credit on a live job + mentions the 3-for-1 starter pack. No link."),
-        Angle("ahj_checklist", "Local AHJ + Title Block", "Asks how they handle city site plans/NEC 220 calcs + offers 1 free credit with their license on the title block. No link."),
-        Angle("panel_closer", "200A Upgrade Closer", "Positions NEC 220 load calc + panel schedule to close 100A-to-200A upgrade bids + 1 free credit. No link."),
-        Angle("night_drafting", "No-Sub Evening Relief", "Contrasts outside drafters & night drafting with pay-per-packet plans + 1 free credit & 3-for-1 offer. No link."),
+        Angle("pro_starter", "1 Free Live Job", "Self-serve residential permit packet with their license on the title block, no subscription, 1 free credit. No link."),
+        Angle("ahj_checklist", "Local AHJ + Title Block", "Asks how they handle local building dept site plans/NEC 220 calcs and offers 1 free credit. No link."),
+        Angle("panel_closer", "200A Upgrade Closer", "Positions NEC 220 load calc + panel schedule to close 100A-to-200A bids and cover city submittal. No link."),
+        Angle("night_drafting", "No-Sub Evening Relief", "Contrasts outside drafters and night drafting with pay-per-packet plans and 1 free credit. No link."),
     ),
     BEFORE_THEY_SELL: (
         Angle("before_listing", "Before the listing", "Zero-risk drop offering 3 to 5 live 1-page parcel briefs from local public records before the MLS. No link."),

@@ -46,7 +46,10 @@ class Campaign:
 CAMPAIGNS = {
     SEO_WEBSITES: Campaign(SEO_WEBSITES, "audit_report", "Audit + email + Gmail draft", True),
     EV_PERMITS: Campaign(EV_PERMITS, "ev_permit_offer", "Email + Gmail draft", False),
-    MY_ELECTRICAL_PERMIT: Campaign(MY_ELECTRICAL_PERMIT, "mep_pro_offer", "Email + Gmail draft", False),
+    MY_ELECTRICAL_PERMIT: Campaign(
+        MY_ELECTRICAL_PERMIT, "mep_pro_offer", "Email + Gmail draft", False,
+        sender_brand="MyElectricalPermit.com",
+    ),
     # Agents, investors and developers carry far fewer Google reviews than trades.
     BEFORE_THEY_SELL: Campaign(
         BEFORE_THEY_SELL, "before_they_sell_offer", "Email + Gmail draft", False,
