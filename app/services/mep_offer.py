@@ -9,9 +9,14 @@ from app.services.outreach_audit_copy import (
     contact_first_name,
     short_name,
 )
-from app.services.permit_offer import permit_evidence, shown_jobs
+from app.services.permit_offer import electrician_block, evidence_note, permit_evidence, shown_jobs
 
 PROMPT_VERSION = "mep-offer-v2"
+LABEL = "MyElectricalPermit.com"
+
+
+def block_reason(context: dict[str, Any]) -> str | None:
+    return electrician_block(LABEL, context)
 
 _MEP_JOB_PHRASES = {
     "ev_charger": "EV chargers",

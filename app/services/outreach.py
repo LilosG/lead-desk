@@ -6,7 +6,9 @@ import re
 from typing import Any
 from uuid import UUID, uuid4
 
-from app.campaigns import DEFAULT_CAMPAIGN, EV_PERMITS, MY_ELECTRICAL_PERMIT, get_campaign
+from app.campaigns import (
+    BEFORE_THEY_SELL, DEFAULT_CAMPAIGN, EV_PERMITS, MY_ELECTRICAL_PERMIT, get_campaign,
+)
 from app.integrations.gmail import GmailDraftClient, GmailDraftError
 from app.integrations.openrouter import CLAIM_TOKEN, OpenRouterClient, OpenRouterError
 from app.outreach_policy import OUTREACHABLE_SIGNALS, client_facing_claim
@@ -19,7 +21,7 @@ from app.services.outreach_audit_copy import (
     contact_first_name,
     personal_greeting,
 )
-from app.services import mep_offer, permit_offer, seo_offer
+from app.services import bts_offer, mep_offer, permit_offer, seo_offer
 from app.services.chatgpt_check import ChatGPTCheckService, has_gap
 from app.services.email_angles import (
     BEST, ROTATE, is_known, profile_offer_enabled, resolve_angle, stable_pick,
@@ -39,8 +41,8 @@ MAX_DRAFT_ATTEMPTS = 3
 # Signature plus a working opt-out. The postal line is optional and comes from
 # OUTREACH_POSTAL_ADDRESS (e.g. a PO box or virtual mailbox); CAN-SPAM expects
 # a valid postal address on commercial email, so set one before sending at volume.
-def _footer(postal_address: str | None = None) -> str:
-    lines = ["Mike Prickett", "Lilos Growth"]
+def _footer(postal_address: str | None = None, brand: str = "Lilos Growth") -> str:
+    lines = ["Mike Prickett", brand]
     if postal_address and postal_address.strip():
         lines.append(" ".join(postal_address.split()))
     return "\n".join(lines) + (
@@ -54,6 +56,21 @@ def _configured_postal_address() -> str | None:
 
 
 CAN_SPAM_FOOTER = _footer(_configured_postal_address())
+
+# Campaigns whose email is fixed copy from one offer module, never the audit or AI path.
+FIXED_OFFERS = {
+    EV_PERMITS: permit_offer,
+    MY_ELECTRICAL_PERMIT: mep_offer,
+    BEFORE_THEY_SELL: bts_offer,
+}
+
+
+def footer_for(campaign_key: str | None) -> str:
+    """The signature and opt-out, signed with the campaign's brand."""
+    brand = get_campaign(campaign_key).sender_brand
+    if brand == "Lilos Growth":
+        return CAN_SPAM_FOOTER
+    return _footer(_configured_postal_address(), brand)
 _EMAIL_SHAPE = re.compile(r"[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}", re.I)
 
 
@@ -63,7 +80,8 @@ def looks_like_email(address: str | None) -> bool:
 
 def uses_old_copy(item: dict) -> bool:
     """A draft written before the current emails. Older rows have no angle behind them."""
-    current = {"ev_permit_offer": permit_offer.PROMPT_VERSION, "mep_pro_offer": mep_offer.PROMPT_VERSION, "audit_report": seo_offer.PROMPT_VERSION}
+    current = {get_campaign(key).claim_signal: offer.PROMPT_VERSION for key, offer in FIXED_OFFERS.items()}
+    current["audit_report"] = seo_offer.PROMPT_VERSION
     expected = current.get(item.get("claim_signal"))
     version = item.get("generation_prompt_version")
     return bool(expected and version and version != expected)
@@ -366,29 +384,27 @@ class OutreachService:
             )
         return recent
 
-    def write_ev_draft(self, context: dict, angle: str | None = None) -> dict:
-        """The Permit Packets or MyElectricalPermit.com email, refused unless its facts check out."""
-        campaign_key = get_campaign(context.get("campaign_key")).key
-        if campaign_key not in (EV_PERMITS, MY_ELECTRICAL_PERMIT):
-            campaign_key = EV_PERMITS
-        offer = mep_offer if campaign_key == MY_ELECTRICAL_PERMIT else permit_offer
-        label = "MyElectricalPermit.com" if campaign_key == MY_ELECTRICAL_PERMIT else "Permit Packets"
-        if context.get("vertical") != "electrician":
-            raise OutreachBlocked(f"{label} is only for electricians.")
-        evidence = offer.permit_evidence(context)
+    def write_offer_draft(self, context: dict, angle: str | None = None) -> dict:
+        """A fixed-copy campaign's email, refused unless the lead belongs in that campaign."""
+        campaign = get_campaign(context.get("campaign_key"))
+        offer = FIXED_OFFERS.get(campaign.key)
+        if offer is None:
+            raise OutreachBlocked(f"{campaign.key} has no fixed-copy email.")
+        blocked = offer.block_reason(context)
+        if blocked:
+            raise OutreachBlocked(blocked)
         if angle == BEST:
-            angle = ROTATE  # Permit emails carry no audit or mockup.
-        chosen = resolve_angle(campaign_key, context["place_id"], angle, context.get("angle"))
-        if not is_known(campaign_key, chosen):
+            angle = ROTATE  # Fixed-copy emails carry no audit or mockup.
+        chosen = resolve_angle(campaign.key, context["place_id"], angle, context.get("angle"))
+        if not is_known(campaign.key, chosen):
             raise OutreachBlocked(f"Unknown email angle: {chosen}")
         written = offer.write_email(context, chosen)
         return {
             "subject": written["subject"],
-            "body": f"{written['body']}\n\n{CAN_SPAM_FOOTER}",
-            "claim_signal": get_campaign(campaign_key).claim_signal,
+            "body": f"{written['body']}\n\n{footer_for(campaign.key)}",
+            "claim_signal": campaign.claim_signal,
             "verification_status": "verified",
-            "verification_note": (f"Permit work found: {evidence}." if evidence else "")
-                                  + f" {written['note']}".rstrip(),
+            "verification_note": f"{offer.evidence_note(context)} {written['note']}".strip(),
             "generation_model": FIXED_COPY,
             "prompt_version": offer.PROMPT_VERSION,
             "angle": chosen,
@@ -475,7 +491,7 @@ class OutreachService:
     def write_fixed_copy(self, context: dict, angle: str | None = None) -> dict | None:
         if get_campaign(context.get("campaign_key")).uses_audit:
             return self.write_seo_draft(context, angle)
-        return self.write_ev_draft(context, angle)
+        return self.write_offer_draft(context, angle)
 
     def generate_draft(
         self, item_id: str, *, expected_version: int, angle: str | None = None,
@@ -757,12 +773,12 @@ class OutreachService:
         if (now or datetime.now(timezone.utc)) < due:
             raise OutreachBlocked(f"This follow-up is due on {due:%b} {due.day}.")
 
-        offer = mep_offer if item["campaign_key"] == MY_ELECTRICAL_PERMIT else (permit_offer if item["campaign_key"] == EV_PERMITS else seo_offer)
+        offer = FIXED_OFFERS.get(item["campaign_key"], seo_offer)
         subject = item["subject"] or ""
         follow_up = self.repository.begin_follow_up(
             item_id, step,
             subject=f"following up - {clean_business_name(item.get('name')).lower()}",
-            body=f"{offer.write_follow_up(item, step)}\n\n{CAN_SPAM_FOOTER}",
+            body=f"{offer.write_follow_up(item, step)}\n\n{footer_for(item['campaign_key'])}",
             message_id_header=f"<{uuid4()}@lead-desk.lilosgrowth.com>",
         )
         try:

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 SEO_WEBSITES = "seo_websites"
 EV_PERMITS = "ev_permits"
 MY_ELECTRICAL_PERMIT = "my_electrical_permit"
+BEFORE_THEY_SELL = "before_they_sell"
 PERMIT_CAMPAIGNS = (EV_PERMITS, MY_ELECTRICAL_PERMIT)
 DEFAULT_CAMPAIGN = SEO_WEBSITES
 # One business shouldn't hear two different pitches within this many days.
@@ -18,6 +19,17 @@ COOLDOWN_DAYS = 30
 # electricians, so one can follow the other after a week instead of a month.
 PERMIT_GAP_DAYS = 7
 
+# Before They Sell goes to the people who act on seller signals. These are the
+# discovery presets in pipeline/config.py; the board and the email both read
+# this one list, so a niche is in the campaign everywhere or nowhere.
+REAL_ESTATE_AGENT = "real_estate_agent"
+REAL_ESTATE_BROKERAGE = "real_estate_brokerage"
+REAL_ESTATE_INVESTOR = "real_estate_investor"
+REAL_ESTATE_DEVELOPER = "real_estate_developer"
+BEFORE_THEY_SELL_VERTICALS = (
+    REAL_ESTATE_AGENT, REAL_ESTATE_BROKERAGE, REAL_ESTATE_INVESTOR, REAL_ESTATE_DEVELOPER,
+)
+
 
 @dataclass(frozen=True)
 class Campaign:
@@ -25,12 +37,21 @@ class Campaign:
     claim_signal: str
     prep_label: str
     uses_audit: bool
+    # Board floor for prospects not yet in the queue.
+    min_candidate_reviews: int = 25
+    # The brand line under Mike's name in the signature.
+    sender_brand: str = "Lilos Growth"
 
 
 CAMPAIGNS = {
     SEO_WEBSITES: Campaign(SEO_WEBSITES, "audit_report", "Audit + email + Gmail draft", True),
     EV_PERMITS: Campaign(EV_PERMITS, "ev_permit_offer", "Email + Gmail draft", False),
     MY_ELECTRICAL_PERMIT: Campaign(MY_ELECTRICAL_PERMIT, "mep_pro_offer", "Email + Gmail draft", False),
+    # Agents, investors and developers carry far fewer Google reviews than trades.
+    BEFORE_THEY_SELL: Campaign(
+        BEFORE_THEY_SELL, "before_they_sell_offer", "Email + Gmail draft", False,
+        min_candidate_reviews=5, sender_brand="Before They Sell, by Lilos Growth",
+    ),
 }
 
 
