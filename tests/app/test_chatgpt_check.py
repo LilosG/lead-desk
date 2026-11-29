@@ -165,9 +165,9 @@ def test_the_chatgpt_pick_email():
     assert written["body"] == (
         "Hi Dave,\n\n"
         "Checked who ChatGPT recommends for electricians in Phoenix today. "
-        "It named Sparks Electric, Volt Pros and Amp Brothers Electrical, Five Point didn't come up.\n\n"
-        "Usually that's just 2 or 3 missing signals on fivepointelectric.com. "
-        "I noted what Sparks Electric has that you're missing, want me to send the 3 bullets over?"
+        "It named Sparks Electric, Volt Pros and Amp Brothers Electrical. Five Point didn't come up.\n\n"
+        "Usually that comes down to 2 or 3 missing signals on fivepointelectric.com. "
+        "I noted what Sparks Electric has set up that you're missing. Want me to send over the exact prompt and what showed up?"
     )
 
 
@@ -207,8 +207,8 @@ def test_the_chatgpt_emails_have_no_link_or_attachment(angle):
 
 def test_each_angle_gets_its_own_follow_up():
     assert seo_offer.write_follow_up({**LEAD, "angle": "chatgpt_pick"}, 2) == (
-        "Hi Dave,\n\nQuick bump: already have those 3 ChatGPT bullets for Five Point pulled together. "
-        "Worth sending over, or not a priority right now?")
+        "Hi Dave,\n\nQuick bump: I still have that ChatGPT prompt and breakdown for Five Point pulled together. "
+        "Want me to send it over?")
     assert "ChatGPT profile steps for Five Point" in seo_offer.write_follow_up({**LEAD, "angle": "chatgpt_profile"}, 2)
     assert "homepage draft" in seo_offer.write_follow_up({**LEAD, "angle": "website_draft"}, 2)
 

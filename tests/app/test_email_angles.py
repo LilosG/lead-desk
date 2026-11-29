@@ -166,12 +166,14 @@ def test_the_website_draft_email():
 def test_the_offer_wording_matches_the_issue_that_triggered_the_email():
     vp_true = {**WEB["site_signals"], "has_viewport": True}
     slow_body = _web(findings=[SLOW], site_signals=vp_true)["body"]
-    assert "faster, mobile-friendly version" in slow_body
-    for sig in ("no_ssl", "broken_profile_link", "website_not_on_gbp"):
+    assert "faster, mobile-first version" in slow_body
+    ssl_body = _web(findings=[{"signal": "no_ssl"}], site_signals=vp_true)["body"]
+    assert "cleaner, mobile-first version" in ssl_body and "faster" not in ssl_body
+    for sig in ("broken_profile_link", "website_not_on_gbp"):
         body = _web(findings=[{"signal": sig}], site_signals=vp_true)["body"]
-        assert "cleaner, mobile-friendly version" in body and "faster" not in body
+        assert "Google Business Profile" in body and "faster" not in body
     no_vp_body = _web(findings=[], site_signals={**WEB["site_signals"], "has_viewport": False})["body"]
-    assert "mobile-first, mobile-friendly version" in no_vp_body
+    assert "mobile-first version" in no_vp_body
     assert _web(findings=[{"signal": "no_click_to_call"}], site_signals=vp_true) is None
 def test_website_email_has_no_link_attachment_or_review_comparison():
     body = _web()["body"]

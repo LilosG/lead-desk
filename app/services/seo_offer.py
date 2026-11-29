@@ -1,4 +1,4 @@
-"""The Website & AI Search emails: concrete market facts, zero fluff, no links on Email #1."""
+"""The Website & AI Search emails: concrete market facts, zero fluff, zero em-dashes, no links on Email #1."""
 from __future__ import annotations
 
 import re
@@ -14,7 +14,7 @@ from app.services.outreach_audit_copy import (
 )
 from pipeline.verticals import vertical_profile
 
-PROMPT_VERSION = "seo-offer-v6"
+PROMPT_VERSION = "seo-offer-v7"
 AUDIT_ATTACHED = "audit_attached"
 FREE_HOMEPAGE = "free_homepage"
 WEBSITE_DRAFT = "website_draft"
@@ -142,20 +142,20 @@ def _hard_website_issue(context: dict[str, Any], snapshot: dict[str, Any]) -> tu
 
     if "broken_profile_link" in findings:
         return (
-            f"Tried tapping the website button on {possessive(short)} Google Maps listing{where} earlier, "
-            f"it goes to an error page, so anyone finding you on Maps hits a dead end.",
-            "cleaner",
+            f"Tried tapping the website button on {possessive(short)} Google Maps listing{where} earlier. "
+            f"It goes to an error page, so anyone finding you on Maps hits a dead end.",
+            "gbp_broken",
         )
     if "website_not_on_gbp" in findings:
         return (
             f"Pulled up {short} on Google Maps{where} earlier and noticed your website isn't linked on the listing, "
             f"so people checking you out there never reach {domain}.",
-            "cleaner",
+            "gbp_missing",
         )
     if "no_ssl" in findings:
         return (
-            f"Pulled up {domain} earlier and Chrome threw a \"Not secure\" warning before the page even loaded, "
-            f"most {buyer} back out right there.",
+            f"Pulled up {domain} earlier and Chrome threw a \"Not secure\" warning before the page even loaded. "
+            f"Most {buyer} back out right there.",
             "cleaner",
         )
     if signals.get("has_viewport") is False:
@@ -170,8 +170,8 @@ def _hard_website_issue(context: dict[str, Any], snapshot: dict[str, Any]) -> tu
         if isinstance(lcp, (int, float)) and lcp >= 5000:
             sec = round(lcp / 1000)
             return (
-                f"Pulled up {domain} on mobile earlier and it took {sec} seconds before anything showed up, "
-                f"most {buyer} bounce back to Google after 3.",
+                f"Pulled up {domain} on mobile earlier and it took {sec} seconds before anything showed up. "
+                f"Most {buyer} bounce back to Google after 3.",
                 "faster",
             )
     return None
@@ -204,17 +204,17 @@ def _chatgpt_email(context: dict[str, Any], angle: str) -> dict[str, str] | None
         if reviews >= 15:
             opener = (
                 f"Saw {short} has {reviews:,} Google reviews in {city}, so I checked who ChatGPT "
-                f"recommends for {trade} there. It named {_joined(rivals)}, {short} didn't come up."
+                f"recommends for {trade} there. It named {_joined(rivals)}. {short} didn't come up."
             )
         else:
             opener = (
                 f"Checked who ChatGPT recommends for {trade} in {city} today. "
-                f"It named {_joined(rivals)}, {short} didn't come up."
+                f"It named {_joined(rivals)}. {short} didn't come up."
             )
         paragraphs = [
             opener,
-            f"Usually that's just 2 or 3 missing signals on {site_ref}. I noted what {rivals[0]} has "
-            f"that you're missing, want me to send the 3 bullets over?",
+            f"Usually that comes down to 2 or 3 missing signals on {site_ref}. I noted what {rivals[0]} has "
+            f"set up that you're missing. Want me to send over the exact prompt and what showed up?",
         ]
         return {"subject": f"{short} on chatgpt".lower(), "body": _greeting(first_name, paragraphs),
                 "angle": CHATGPT_PICK, "note": note}
@@ -232,7 +232,7 @@ def _chatgpt_email(context: dict[str, Any], angle: str) -> dict[str, str] | None
 
 
 def _competitor_gap_email(context: dict[str, Any], snapshot: dict[str, Any]) -> dict[str, str] | None:
-    """Service-area & local competitor gap using real market_comparison leaders."""
+    """Local search & AI search gap using real market_comparison leaders."""
     if is_social_only(context):
         return None
     domain = _host(context)
@@ -245,7 +245,6 @@ def _competitor_gap_email(context: dict[str, Any], snapshot: dict[str, Any]) -> 
     my_reviews = _review_count(context, snapshot)
 
     leader_name = ""
-    leader_reviews = 0
     for row in leaders:
         if not isinstance(row, dict):
             continue
@@ -255,7 +254,6 @@ def _competitor_gap_email(context: dict[str, Any], snapshot: dict[str, Any]) -> 
         rev = int(row.get("review_count") or 0)
         if rev > my_reviews:
             leader_name = cand
-            leader_reviews = rev
             break
 
     city = (context.get("city") or "").strip()
@@ -270,17 +268,13 @@ def _competitor_gap_email(context: dict[str, Any], snapshot: dict[str, Any]) -> 
     first_name = contact_first_name(context.get("to_address"), context.get("name"), signals.get("owner_name"))
     note = "" if first_name else "No contact name found, so there's no greeting."
     focus = _top_service(context) or trade_phrase(context.get("vertical"))
-    review_clause = (
-        f" ({leader_reviews:,} Google reviews vs. {possessive(short)} {my_reviews:,})"
-        if my_reviews > 0 else f" ({leader_reviews:,} Google reviews)"
-    )
 
     paragraphs = [
-        f"Noticed {leader_name} is pulling a lot of the {city} searches for {focus} right now"
-        f"{review_clause}, mostly because they have dedicated pages for each nearby area they serve "
-        f"while {domain} lumps everything together.",
-        f"I put together a quick 3-page outline showing which local {focus} pages would help {short} "
-        f"capture those jobs. Want me to send it over?",
+        f"Noticed {leader_name} is showing up ahead of {short} for {focus} searches in {city} right now. "
+        f"They are capturing those calls because Google and AI search can match their site to specific "
+        f"{city} jobs while {domain} lumps everything together.",
+        f"I put together a quick side-by-side showing the exact gaps between {domain} and {leader_name}. "
+        f"Want me to send it over?",
     ]
     return {
         "subject": f"{focus} in {city}".lower()[:42].strip(),
@@ -315,11 +309,11 @@ def write_email(context: dict[str, Any], angle: str) -> dict[str, str] | None:
         reviews = _review_count(context, snapshot)
         rep = f"has {reviews:,} solid reviews{where}" if reviews >= 15 else f"is well-reviewed{where}"
         paragraphs = [
-            f"Saw {short} {rep}, so I mocked up a cleaner, mobile-first version of your {page_label} "
+            f"Saw {short} {rep}, so I built a live preview of a faster, mobile-first version of your {page_label} "
             f"to match your reputation.",
-            "Mind if I shoot over the preview link? No strings attached, just wanted to share the build.",
+            "No strings. Want me to send the preview link over so you can check it on your phone?",
         ]
-        return {"subject": f"redesign for {short}".lower(), "body": _greeting(first_name, paragraphs),
+        return {"subject": f"{short} on mobile".lower()[:42].strip(), "body": _greeting(first_name, paragraphs),
                 "angle": FREE_HOMEPAGE, "note": note}
 
     issue = _hard_website_issue(context, snapshot)
@@ -327,30 +321,51 @@ def write_email(context: dict[str, Any], angle: str) -> dict[str, str] | None:
         return None
     issue_line, quality = issue
     paragraphs = [issue_line]
+
+    if quality in ("gbp_broken", "gbp_missing"):
+        ask = (
+            "It is a quick fix inside your Google Business Profile. Want me to send over a screenshot of what is broken?"
+            if quality == "gbp_broken"
+            else "It is a quick fix inside your Google Business Profile. Want me to send over a screenshot of where to add it?"
+        )
+        paragraphs.append(ask)
+        subj = f"{short} google maps".lower()[:42].strip()
+        return {"subject": subj, "body": _greeting(first_name, paragraphs),
+                "angle": WEBSITE_DRAFT, "note": note}
+
     if signals.get("site_builder") == "toast":
         paragraphs.append("I moved a restaurant group's sites off Toast's builder onto their own fast "
                           "site and kept ordering on Toast.")
-    paragraphs.append(f"I mocked up a {quality}, mobile-friendly version of {possessive(short)} {page_label} "
-                      f"so you can see how it'd look. Want me to send the link over?")
+    version_desc = "mobile-first version" if quality == "mobile-first" else f"{quality}, mobile-first version"
+    paragraphs.append(
+        f"I put together a live preview of a {version_desc} of {possessive(short)} {page_label} "
+        f"so you can see how it looks on your phone. Want me to send the link over?"
+    )
     subj = f"{short}, {service}".lower() if service else f"{short} website".lower()
     return {"subject": subj[:42].strip(), "body": _greeting(first_name, paragraphs),
             "angle": WEBSITE_DRAFT, "note": note}
 
 
 def write_follow_up(context: dict[str, Any], step: int) -> str:
-    """The one follow-up, same thread, no link."""
+    """Day 3 and Day 7 follow-ups, same thread, no link."""
     name = clean_business_name(context.get("name"))
     signals = context.get("site_signals") or {}
     first_name = contact_first_name(context.get("to_address"), context.get("name"),
                                     signals.get("owner_name"))
     short = display_name(name)
     asset = {
-        CHATGPT_PICK: "3 ChatGPT bullets",
+        CHATGPT_PICK: "ChatGPT prompt and breakdown",
         CHATGPT_PROFILE: "ChatGPT profile steps",
-        COMPETITOR_GAP: "3 local page ideas",
+        COMPETITOR_GAP: "competitor side-by-side",
     }.get(context.get("angle"), "homepage draft")
+    if step >= 3:
+        return _greeting(
+            first_name,
+            [f"Last ping on this. Assuming the {asset} for {short} is not a priority right now, "
+             f"so I will leave you alone. If you ever want me to send it over later, just reply here."],
+        )
     return _greeting(
         first_name,
-        [f"Quick bump: already have those {asset} for {short} pulled together. "
-         f"Worth sending over, or not a priority right now?"],
+        [f"Quick bump: I still have that {asset} for {short} pulled together. "
+         f"Want me to send it over?"],
     )

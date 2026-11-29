@@ -37,9 +37,9 @@ ANGLES: dict[str, tuple[Angle, ...]] = {
         Angle("not_leads", "Private territory", "Contrasts recycled shared portals and raw exports with a private territory feed, readable rules, and exclusivity. No link."),
     ),
     SEO_WEBSITES: (
-        Angle("chatgpt_pick", "ChatGPT pick", "Names competitors ChatGPT recommends in their city and offers the 3-bullet fix. No link."),
-        Angle("competitor_gap", "Competitor gap", "Compares their local service pages/reviews to the #1 competitor in town. No link."),
-        Angle("website_draft", "Website draft", "Flags one undeniable Maps/SSL/mobile issue and offers a free mockup. No link."),
+        Angle("chatgpt_pick", "ChatGPT pick", "Names competitors ChatGPT recommends in their city and offers the exact prompt and breakdown. No link."),
+        Angle("competitor_gap", "Competitor gap", "Shows why the #1 local competitor is capturing Google and AI search calls and offers a side-by-side. No link."),
+        Angle("website_draft", "Website / Maps fix", "Flags a broken GBP link (offers screenshot fix) or SSL/mobile/speed issue (offers live preview link). No link."),
     ),
 }
 
