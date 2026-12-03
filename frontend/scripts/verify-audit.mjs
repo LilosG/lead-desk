@@ -22,6 +22,8 @@ const expectedPackages = new Map([
   ['node_modules/@vercel/routing-utils', '6.6.1'],
   ['node_modules/path-to-regexp', '6.1.0'],
   ['node_modules/path-to-regexp-updated', '6.3.0'],
+  ['node_modules/@mapbox/node-pre-gyp', '2.0.3'],
+  ['node_modules/tar', '7.5.24'],
 ]);
 
 for (const [path, expectedVersion] of expectedPackages) {
@@ -39,6 +41,7 @@ const expectedSeverity = new Map([
   ['@astrojs/vercel', 'high'],
   ['@vercel/routing-utils', 'high'],
   ['path-to-regexp', 'high'],
+  ['tar', 'high'],
 ]);
 
 const unexpected = names.filter((name) => !expectedSeverity.has(name));
