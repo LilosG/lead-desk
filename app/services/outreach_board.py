@@ -15,6 +15,7 @@ from app.repositories.outreach_board import OutreachBoardRepository
 from app.repositories.outreach_gmail import OutreachGmailRepository
 from app.services import bts_offer
 from app.services.email_angles import angle_label, angle_options
+from app.services.email_hosts import PROVIDERS, EmailHostService, describe
 from app.services.outreach import (
     FOLLOW_UP_GAPS,
     OutreachIntegrationUnavailable,
@@ -163,18 +164,40 @@ class OutreachBoardService:
         gmail_repository: OutreachGmailRepository,
         gmail: GmailDraftClient | None,
         settings: Settings | None = None,
+        email_hosts: EmailHostService | None = None,
     ) -> None:
         self.repository = repository
         self.gmail_repository = gmail_repository
         self.gmail = gmail
         self.settings = settings or get_settings()
+        self.email_hosts = email_hosts
 
-    def board(self, *, stage: str, page: int, page_size: int, campaign: str, **filters: Any) -> dict[str, Any]:
+    def recipient_hosts(self, recipients: str) -> tuple[list[str] | None, dict[str, Any]]:
+        """Hosts to show for the Recipients filter, and the connected inbox's rule."""
+        sender = self.gmail.sender_email if self.gmail else None
+        allowed = self.email_hosts.allowed_for(sender) if self.email_hosts else None
+        rule = {
+            "sender": sender,
+            "allowed": sorted(allowed) if allowed else None,
+            "label": describe(allowed),
+        }
+        if recipients == "inbox":
+            return (sorted(allowed) if allowed else None), rule
+        if recipients in PROVIDERS:
+            return [recipients], rule
+        return None, rule
+
+    def board(self, *, stage: str, page: int, page_size: int, campaign: str,
+              recipients: str = "inbox", **filters: Any) -> dict[str, Any]:
         if not get_campaign(campaign).uses_audit:
             # "Qualified" is the SEO score. A campaign without an audit doesn't use it.
             filters["qualified_only"] = False
+        hosts, rule = self.recipient_hosts(recipients)
+        if self.email_hosts is not None:
+            # Look up who hosts any new leads' email so the filter and badges are complete.
+            self.email_hosts.resolve(self.repository.unhosted_domains(campaign))
         data = self.repository.board(
-            campaign=campaign, stage=stage, page=page, page_size=page_size, **filters,
+            campaign=campaign, stage=stage, page=page, page_size=page_size, hosts=hosts, **filters,
         )
         counts = {name: int(data["counts"].get(name, 0)) for name in STAGES}
         total = counts.get(stage, 0)
@@ -192,6 +215,7 @@ class OutreachBoardService:
                 "total_pages": ceil(total / page_size) if total else 0,
             },
             "filters": {"verticals": data["verticals"], "markets": data["markets"]},
+            "inbox_rule": rule,
         }
 
     def campaigns(self) -> list[dict[str, Any]]:

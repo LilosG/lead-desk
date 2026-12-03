@@ -76,6 +76,16 @@ class Settings(BaseSettings):
         default="mike@lilosgrowth.com",
         alias="GMAIL_SENDER_EMAIL",
     )
+    # Which recipient email hosts each sending domain may reach (google, microsoft, other).
+    sender_audience_rules: str = Field(
+        default="goldpathio.com=other;trylilosgrowth.com=google,microsoft",
+        alias="SENDER_AUDIENCE_RULES",
+    )
+    # Per-inbox daily email limit, by sending domain.
+    sender_daily_caps: str = Field(
+        default="trylilosgrowth.com=5",
+        alias="SENDER_DAILY_CAPS",
+    )
 
     @field_validator("auth_session_secret")
     @classmethod
