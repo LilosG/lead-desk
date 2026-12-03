@@ -61,6 +61,16 @@ const stages = [
         <label for="filter-market" class="mb-1 block text-[11px] font-medium text-[var(--muted)]">Market</label>
         <select id="filter-market" class="rounded-md border border-[var(--line)] bg-white px-2 py-1.5 text-sm"><option value="">All markets</option></select>
       </div>
+      <div>
+        <label for="filter-recipients" class="mb-1 block text-[11px] font-medium text-[var(--muted)]">Recipients</label>
+        <select id="filter-recipients" class="rounded-md border border-[var(--line)] bg-white px-2 py-1.5 text-sm">
+          <option value="inbox">Fits this inbox</option>
+          <option value="all">All email hosts</option>
+          <option value="google">Google-hosted</option>
+          <option value="microsoft">Microsoft-hosted</option>
+          <option value="other">Other hosts</option>
+        </select>
+      </div>
       <label id="qualified-option" class="flex items-center gap-2 pb-1.5 text-sm"><input id="filter-qualified" type="checkbox" /> Qualified only</label>
       <div class="ml-auto flex items-center gap-3 pb-1 text-xs text-[var(--muted)]">
         <span id="gmail-status">Gmail —</span>
@@ -198,6 +208,7 @@ const stages = [
       status: string | null;
       channel: string | null;
       email: string | null;
+      email_host: 'google' | 'microsoft' | 'other' | 'none' | null;
       phone: string | null;
       name: string | null;
       city: string | null;
@@ -248,6 +259,7 @@ const stages = [
       items: Row[];
       pagination: { page: number; page_size: number; total: number; total_pages: number };
       filters: { verticals: string[]; markets: string[] };
+      inbox_rule?: { sender: string | null; allowed: string[] | null; label: string };
     };
 
     type Item = {
@@ -319,6 +331,7 @@ const stages = [
       vertical: params.get('vertical') || '',
       market: params.get('market') || '',
       qualifiedOnly: params.has('qualified') ? params.get('qualified') === 'true' : true,
+      recipients: params.get('recipients') || 'inbox',
       page: Math.max(1, Number(params.get('page') || 1)),
     };
     let rows: Row[] = [];
@@ -328,6 +341,16 @@ const stages = [
     let searchTimer: number | undefined;
 
     const rowKey = (row: Row): string => row.id || row.place_id;
+    const HOST_BADGES: Record<string, [string, string]> = {
+      google: ['Google', 'bg-blue-50 text-blue-800'],
+      microsoft: ['Microsoft', 'bg-sky-50 text-sky-800'],
+      other: ['Other host', 'bg-emerald-50 text-emerald-800'],
+      none: ['No mail server', 'bg-red-50 text-red-800'],
+    };
+    const hostBadge = (host: Row['email_host']): string => {
+      const badge = host ? HOST_BADGES[host] : null;
+      return badge ? ` <span class="ml-1 rounded px-1.5 py-0.5 text-[10px] font-medium ${badge[1]}">${badge[0]}</span>` : '';
+    };
     const currentCampaign = (): Campaign | undefined => campaigns.find((c) => c.key === state.campaign);
 
     function showError(error: unknown) {
@@ -348,6 +371,7 @@ const stages = [
       if (state.vertical) query.set('vertical', state.vertical);
       if (state.market) query.set('market', state.market);
       query.set('qualified', String(state.qualifiedOnly));
+      if (state.recipients !== 'inbox') query.set('recipients', state.recipients);
       return query.toString();
     }
 
@@ -459,7 +483,7 @@ const stages = [
             <a href="/prospects/${encodeURIComponent(row.place_id)}" class="font-medium hover:underline">${esc(row.name)}</a>
             <div class="mt-0.5 text-xs text-[var(--muted)]">${esc([row.city, row.vertical?.replaceAll('_', ' ')].filter(Boolean).join(' · '))}</div>${assetBadges(row)}
           </td>
-          <td class="px-3 py-3 text-xs">${esc(row.email || row.phone || '—')}</td>
+          <td class="px-3 py-3 text-xs">${esc(row.email || row.phone || '—')}${row.email ? hostBadge(row.email_host) : ''}</td>
           <td class="whitespace-nowrap px-3 py-3 text-xs">${currentCampaign()?.uses_audit ? `<span class="font-semibold">${esc(row.tier ?? '—')}</span> · ${esc(row.total_score ?? '—')}${row.review_count != null ? ` · ${esc(row.review_count)} reviews` : ''}` : esc(row.lead_note ?? '—')}</td>
           <td class="max-w-sm px-3 py-3 text-xs leading-5">${esc(row.next_step)}${currentCampaign()?.uses_audit && row.lead_note ? `<div class="mt-0.5 text-[var(--muted)]">${esc(row.lead_note)}</div>` : ''}</td>
           <td class="whitespace-nowrap px-3 py-3 text-xs text-[var(--muted)]">${esc(whenFor(row))}</td>
@@ -495,6 +519,7 @@ const stages = [
         stage: state.stage,
         page: String(state.page),
         qualified_only: String(state.qualifiedOnly),
+        recipients: state.recipients,
       });
       if (state.q) query.set('q', state.q);
       if (state.vertical) query.set('vertical', state.vertical);
@@ -514,6 +539,9 @@ const stages = [
       renderOptions(el<HTMLSelectElement>('#filter-market'), data.filters.markets, state.market, (v) => v.replace(/, USA$/, ''));
       el<HTMLInputElement>('#filter-qualified').disabled = state.stage !== 'to_prep';
       el('#qualified-option').classList.toggle('hidden', currentCampaign()?.uses_audit === false);
+      const rule = data.inbox_rule;
+      el('#filter-recipients').querySelector('option[value="inbox"]')!.textContent = rule?.allowed
+        ? `Fits this inbox (${rule.label})` : 'Fits this inbox (all hosts)';
       el('#page-label').textContent = `${data.pagination.total.toLocaleString()} in this stage · page ${data.pagination.page} of ${Math.max(data.pagination.total_pages, 1)}`;
       el<HTMLButtonElement>('#prev').disabled = data.pagination.page <= 1;
       el<HTMLButtonElement>('#next').disabled = data.pagination.page >= data.pagination.total_pages;
@@ -720,6 +748,11 @@ const stages = [
       state.page = 1;
       loadBoard().catch(showError);
     });
+    el<HTMLSelectElement>('#filter-recipients').addEventListener('change', (event) => {
+      state.recipients = (event.target as HTMLSelectElement).value;
+      state.page = 1;
+      loadBoard().catch(showError);
+    });
     el<HTMLInputElement>('#filter-qualified').addEventListener('change', (event) => {
       state.qualifiedOnly = (event.target as HTMLInputElement).checked;
       state.page = 1;
@@ -900,6 +933,7 @@ const stages = [
     async function init() {
       el<HTMLInputElement>('#filter-q').value = state.q;
       el<HTMLInputElement>('#filter-qualified').checked = state.qualifiedOnly;
+      el<HTMLSelectElement>('#filter-recipients').value = state.recipients;
       const integrations = await api('/api/outreach/integrations');
       gmailConnected = Boolean(integrations.gmail_configured);
       el('#gmail-status').textContent = gmailConnected ? `Gmail · ${integrations.gmail_sender_email || 'connected'}` : 'Gmail not connected';

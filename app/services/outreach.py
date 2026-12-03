@@ -23,6 +23,7 @@ from app.services.outreach_audit_copy import (
 )
 from app.services import bts_offer, mep_offer, permit_offer, seo_offer
 from app.services.chatgpt_check import ChatGPTCheckService, has_gap
+from app.services.email_hosts import EmailHostService
 from app.services.email_angles import (
     BEST, ROTATE, is_known, profile_offer_enabled, resolve_angle, stable_pick,
 )
@@ -112,8 +113,10 @@ class OutreachService:
         gmail_sender_email: str | None = None,
         audit_builder: Callable[[str], Any] | None = None,
         chatgpt_check: ChatGPTCheckService | None = None,
+        email_hosts: EmailHostService | None = None,
     ) -> None:
         self.repository = repository
+        self.email_hosts = email_hosts
         self.evidence_repository = evidence_repository
         self.generator = generator
         self.gmail = gmail
@@ -665,6 +668,7 @@ class OutreachService:
         waiting = self.cooldown_block(current["place_id"], current.get("campaign_key"))
         if waiting:
             raise OutreachBlocked(waiting)
+        self.check_sender_fit(current["to_address"])
 
         # Build the audit PDF before anything is recorded: if it fails, the
         # item must not be left in a "pending" Gmail state that blocks retries.
@@ -746,12 +750,25 @@ class OutreachService:
                 ) from exc
             raise OutreachIntegrationUnavailable(str(exc)) from exc
 
+        self.record_sender_draft(item_id)
         return self.repository.complete_gmail_draft_operation(
             operation["id"],
             draft_id=result.draft_id,
             message_id=result.message_id,
             thread_id=result.thread_id,
         )
+
+    def check_sender_fit(self, to_address: str | None) -> None:
+        """Block drafts the connected inbox shouldn't send: wrong recipient host, no mail server, or over today's cap."""
+        if self.email_hosts is None or self.gmail is None:
+            return
+        reason = self.email_hosts.block_reason(self.gmail.sender_email, to_address)
+        if reason:
+            raise OutreachBlocked(reason)
+
+    def record_sender_draft(self, item_id: str) -> None:
+        if self.email_hosts is not None and self.gmail is not None:
+            self.email_hosts.record_draft(self.gmail.sender_email, item_id)
 
     def draft_follow_up(self, item_id: str, now: datetime | None = None) -> dict | None:
         """The next email in the sequence, as a Gmail draft in the first email's thread."""
@@ -773,6 +790,7 @@ class OutreachService:
         if (now or datetime.now(timezone.utc)) < due:
             raise OutreachBlocked(f"This follow-up is due on {due:%b} {due.day}.")
 
+        self.check_sender_fit(item["to_address"])
         offer = FIXED_OFFERS.get(item["campaign_key"], seo_offer)
         subject = item["subject"] or ""
         follow_up = self.repository.begin_follow_up(
@@ -790,6 +808,7 @@ class OutreachService:
             )
         except GmailDraftError as exc:
             raise OutreachIntegrationUnavailable(str(exc)) from exc
+        self.record_sender_draft(item_id)
         self.repository.complete_follow_up(
             follow_up["id"], draft_id=result.draft_id, message_id=result.message_id,
             place_id=item["place_id"], item_id=item_id, step=step,

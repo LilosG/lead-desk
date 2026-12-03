@@ -294,6 +294,16 @@ def default_order(campaign: str) -> str:
     return _EV_ORDER if campaign in PERMIT_CAMPAIGNS else _SEO_ORDER
 
 
+def hosted_cte(campaign: str) -> str:
+    """The board plus who hosts each lead's email (null until looked up)."""
+    return board_cte(campaign) + """,
+    hosted as (
+        select bd.*, eh.provider as email_host
+        from board bd
+        left join email_hosts eh on eh.domain = lower(split_part(bd.email, '@', 2))
+    )"""
+
+
 def _scope(campaign: str) -> dict[str, Any]:
     return {
         "campaign": campaign,
@@ -314,9 +324,14 @@ class OutreachBoardRepository:
         vertical: str | None,
         market: str | None,
         qualified_only: bool,
+        hosts: list[str] | None = None,
     ) -> tuple[str, dict[str, Any]]:
         where = ["true"]
         params = _scope(campaign)
+        if hosts:
+            # Phone-only leads stay visible; emailable leads must be on a host this inbox may reach.
+            where.append("(email is null or email_host = any(%(hosts)s))")
+            params["hosts"] = hosts
         if q:
             where.append("(name ilike %(q)s or city ilike %(q)s or email ilike %(q)s or phone ilike %(q)s)")
             params["q"] = f"%{q}%"
@@ -347,9 +362,11 @@ class OutreachBoardRepository:
         qualified_only: bool,
         page: int,
         page_size: int,
+        hosts: list[str] | None = None,
     ) -> dict[str, Any]:
         where, params = self._filters(
             campaign=campaign, q=q, vertical=vertical, market=market, qualified_only=qualified_only,
+            hosts=hosts,
         )
         order = _ORDER_BY.get(stage, default_order(campaign))
         if stage == "to_prep":
@@ -357,11 +374,11 @@ class OutreachBoardRepository:
             # Then leads you've already started (audit built or mockup made) come first.
             order = ("case when cooldown_until is not null then 1 else 0 end, "
                      f"case when has_audit or mockup_status is not null then 0 else 1 end, {order}")
-        cte = board_cte(campaign)
+        cte = hosted_cte(campaign)
         rows_query = f"""
             {cte}
             select *
-            from board
+            from hosted
             where stage = %(stage)s and {where}
             order by {order}
             limit %(limit)s offset %(offset)s
@@ -369,7 +386,7 @@ class OutreachBoardRepository:
         counts_query = f"""
             {cte}
             select stage, count(*) as count
-            from board
+            from hosted
             where {where}
             group by stage
         """
@@ -399,6 +416,20 @@ class OutreachBoardRepository:
             "verticals": facets["verticals"] or [],
             "markets": facets["markets"] or [],
         }
+
+    def unhosted_domains(self, campaign: str, limit: int = 400) -> list[str]:
+        """Email domains on this campaign's board not yet looked up."""
+        query = f"""
+            {hosted_cte(campaign)}
+            select distinct lower(split_part(email, '@', 2)) as domain
+            from hosted
+            where email like '%%@%%' and email_host is null
+            limit %(limit)s
+        """
+        with self.pool.connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, {**_scope(campaign), "limit": limit})
+                return [r["domain"] for r in cur.fetchall() if r["domain"]]
 
     def item(self, item_id: str) -> dict[str, Any] | None:
         query = f"""

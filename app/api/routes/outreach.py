@@ -11,6 +11,7 @@ from app.integrations.openai_search import OpenAISearchClient, OpenRouterSearchC
 from app.integrations.openrouter import OpenRouterClient
 from app.integrations.openrouter_constrained import ConstrainedOutreachClient
 from app.integrations.openrouter_structured import StructuredOpenRouterClient
+from app.repositories.email_hosts import EmailHostRepository
 from app.repositories.integrations import IntegrationRepository
 from app.repositories.outreach import OutreachRepository
 from app.repositories.outreach_board import OutreachBoardRepository
@@ -23,6 +24,7 @@ from app.schemas.outreach import (
     OutreachVersionAction,
 )
 from app.services.chatgpt_check import ChatGPTCheckService
+from app.services.email_hosts import EmailHostService
 from app.services.integrations import GmailIntegrationService, IntegrationConfigurationError
 from app.services.outreach import (
     OutreachBlocked,
@@ -98,6 +100,7 @@ def get_service() -> OutreachService:
         generation_model=settings.openrouter_model if generator else None,
         gmail_sender_email=settings.gmail_sender_email if gmail else None,
         audit_builder=build_default_audit,
+        email_hosts=get_email_hosts(),
     )
 
 
@@ -155,6 +158,16 @@ def get_board_service() -> OutreachBoardService:
         OutreachBoardRepository(pool),
         gmail_repository=OutreachGmailRepository(pool),
         gmail=gmail,
+        email_hosts=get_email_hosts(),
+    )
+
+
+def get_email_hosts() -> EmailHostService:
+    settings = get_settings()
+    return EmailHostService(
+        EmailHostRepository(pool),
+        rules=settings.sender_audience_rules,
+        caps=settings.sender_daily_caps,
     )
 
 
@@ -186,12 +199,13 @@ def outreach_board(
     vertical: str | None = Query(default=None, max_length=100),
     market: str | None = Query(default=None, max_length=120),
     qualified_only: bool = False,
+    recipients: Literal['inbox', 'all', 'google', 'microsoft', 'other'] = 'inbox',
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
 ) -> dict:
     return get_board_service().board(
         campaign=known_campaign(campaign), stage=stage, q=q, vertical=vertical, market=market,
-        qualified_only=qualified_only, page=page, page_size=page_size,
+        qualified_only=qualified_only, recipients=recipients, page=page, page_size=page_size,
     )
 
 
