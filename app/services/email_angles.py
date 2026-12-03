@@ -25,10 +25,10 @@ ANGLES: dict[str, tuple[Angle, ...]] = {
         Angle("origin", "Origin story", "Peer contractor story about passing on permit-heavy jobs until drawing time dropped. No link."),
     ),
     MY_ELECTRICAL_PERMIT: (
-        Angle("pro_starter", "1 Free Live Job", "Self-serve residential permit packet with their license on the title block, no subscription, 1 free credit. No link."),
-        Angle("ahj_checklist", "Local AHJ + Title Block", "Asks how they handle local building dept site plans/NEC 220 calcs and offers 1 free credit. No link."),
-        Angle("panel_closer", "200A Upgrade Closer", "Positions NEC 220 load calc + panel schedule to close 100A-to-200A bids and cover city submittal. No link."),
-        Angle("night_drafting", "No-Sub Evening Relief", "Contrasts outside drafters and night drafting with pay-per-packet plans and 1 free credit. No link."),
+        Angle("pro_starter", "CAD Drafter + 1 Free Job", "Hits $300-$500+ CAD drafter cost + offers PDF, site photos, AutoCAD (.dwg/.dxf) & 1 free credit. No link."),
+        Angle("ahj_checklist", "Local AHJ + CAD/Photos", "Asks how they handle local building dept site plans/NEC 220/photos + offers AutoCAD & 1 free credit. No link."),
+        Angle("panel_closer", "200A Upgrade Closer", "Positions NEC 220 load calc + panel schedule to close 100A-to-200A bids + AutoCAD/photos & 1 free credit. No link."),
+        Angle("night_drafting", "No-Sub Evening Relief", "Contrasts outside CAD drafters & night drafting with pay-per-packet plans, AutoCAD/photos & 1 free credit. No link."),
     ),
     BEFORE_THEY_SELL: (
         Angle("before_listing", "Before the listing", "Zero-risk drop offering 3 to 5 live 1-page parcel briefs from local public records before the MLS. No link."),

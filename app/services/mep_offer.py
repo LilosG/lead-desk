@@ -1,5 +1,5 @@
 """MyElectricalPermit.com contractor emails: 4 distinct cold-email angles (A/B/C/D test),
-zero links, zero em-dashes, zero DXF claims, and no 'free' in subject lines.
+zero links, zero em-dashes, clean brand recall by name, and AutoCAD (.dwg + .dxf) + site photo value props.
 
 Deterministic phrasing variants inside each angle prevent identical copy across
 electricians in the same city while keeping A/B/C/D angle tracking intact.
@@ -17,8 +17,9 @@ from app.services.outreach_audit_copy import (
 )
 from app.services.permit_offer import electrician_block, evidence_note, permit_evidence, shown_jobs
 
-PROMPT_VERSION = "mep-offer-v3"
+PROMPT_VERSION = "mep-offer-v4"
 LABEL = "MyElectricalPermit.com"
+BRAND_NAME = "MyElectricalPermit"
 MAX_SUBJECT = 40
 
 
@@ -78,32 +79,32 @@ def _pick(seed: str, slot: str, options: tuple[str, ...]) -> str:
 
 
 def _pro_starter(ctx: dict[str, Any]) -> tuple[str, list[str]]:
-    """Angle 1: Zero-risk live job test with 1 free packet credit."""
+    """Angle 1: Drafter fee & AutoCAD (.dwg/.dxf) + site photo packet with license title block."""
     city, short, seed = ctx["city"], ctx["short"], ctx["seed"]
     focus = _mep_job_focus(ctx) or "EV chargers and 200A panel upgrades"
     where = f" in {city}" if city else ""
     subject = _pick(seed, "p_subj", (
-        _safe_subject(f"{city} permit drawings" if city else None, "electrical permit plans"),
-        _safe_subject(f"permit plans for {short}", "electrical permit plans"),
+        _safe_subject(f"{city} permit cad files" if city else None, "electrical permit cad files"),
+        _safe_subject(f"cad plans for {short}", "electrical permit cad files"),
     ))
     opener = _pick(seed, "p_open", (
-        f"Saw {short} handles {focus}{where}.",
-        f"Noticed {short} does {focus}{where}.",
+        f"Saw {short} handles {focus}{where}. Quick question: still paying $300 to $500+ to a CAD drafter for routine permit plans?",
+        f"Noticed {short} does {focus}{where}. Still paying CAD drafters hundreds per job for site plans and load calcs?",
     ))
     what = (
-        "I built a self-serve tool that generates residential electrical permit packets in minutes "
-        "(site plan, single-line, NEC 220 load calc, and cut sheets) with your company name and "
-        "license number in the title block. No subscription and no sales call."
+        f"{BRAND_NAME} generates the full permit PDF, labeled site photo sheets, and editable "
+        "AutoCAD (.dwg and .dxf) files in minutes with your company name and license number in "
+        "the title block. No subscription."
     )
     ask = _pick(seed, "p_ask", (
-        "Got a live job coming up? Reply and I will set you up with 1 free packet credit to test on a real address.",
+        "Got a live job coming up? Reply and I will set you up with 1 free packet credit to test a real address.",
         "Want to test it on an upcoming address? Reply here and I will send over 1 free packet credit.",
     ))
     return subject, [opener, what, ask]
 
 
 def _ahj_checklist(ctx: dict[str, Any]) -> tuple[str, list[str]]:
-    """Angle 2: Local building department submittal question + license title block."""
+    """Angle 2: Local building department submittal + site photos + editable AutoCAD (.dwg/.dxf)."""
     city, short, seed = ctx["city"], ctx["short"], ctx["seed"]
     focus = _mep_job_focus(ctx) or "residential service upgrades and EV chargers"
     where = f" in {city}" if city else ""
@@ -114,18 +115,19 @@ def _ahj_checklist(ctx: dict[str, Any]) -> tuple[str, list[str]]:
     ))
     opener = f"Saw {short} handles {focus}{where}."
     question = _pick(seed, "a_q", (
-        f"Quick question: when {dept} asks for a scaled site plan, single-line diagram, and NEC 220 load calc, are you drawing those yourself or paying an outside drafter?",
-        f"Quick question: how does {short} handle scaled site plans, single-line diagrams, and NEC 220 calcs when {dept} requires a full submittal?",
+        f"When {dept} asks for a scaled site plan, single-line diagram, NEC 220 load calc, and panel photos, are you drafting those in-house or waiting on a drafter?",
+        f"How does {short} put together site plans, single-line diagrams, NEC 220 calcs, and site photos when {dept} wants a complete submittal?",
     ))
     what = (
-        "We built a pay-per-packet tool that builds the full submittal PDF with your license on the "
-        "title block in under 5 minutes. Want 1 free credit to test it on your next job?"
+        f"We built {BRAND_NAME} to compile the submittal PDF, captioned site photo sheets, and "
+        "editable AutoCAD (.dwg and .dxf) files with your license on the title block in under 5 "
+        "minutes. Want 1 free credit to test on your next job?"
     )
     return subject, [opener, question, what]
 
 
 def _panel_closer(ctx: dict[str, Any]) -> tuple[str, list[str]]:
-    """Angle 3: 100A-to-200A panel upgrade and NEC 220 load calc bid closer."""
+    """Angle 3: 100A-to-200A panel upgrade & EV bid closer with NEC 220 + CAD/photo packet."""
     city, short, seed = ctx["city"], ctx["short"], ctx["seed"]
     where = f" in {city}" if city else ""
     subject = _pick(seed, "c_subj", (
@@ -133,19 +135,20 @@ def _panel_closer(ctx: dict[str, Any]) -> tuple[str, list[str]]:
         "nec 220 load calcs",
     ))
     hook = _pick(seed, "c_hook", (
-        f"When {short} quotes a 100A-to-200A service upgrade or EV charger{where}, handing the homeowner a clean NEC 220 load calculation and panel schedule helps close the job faster and covers the city submittal.",
-        f"On 100A-to-200A panel upgrades and EV charger quotes{where}, showing the homeowner a clean NEC 220 load calc and panel schedule closes the bid fast and satisfies the city.",
+        f"When {short} quotes a 100A-to-200A service upgrade or EV charger{where}, handing the homeowner a clean NEC 220 load calc and panel schedule closes bids faster and covers the submittal.",
+        f"On 100A-to-200A panel upgrades and EV charger quotes{where}, a clean NEC 220 load calc and panel schedule helps win the job and sets up the city permit.",
     ))
     what = (
-        "Our tool turns one address into the full submittal PDF with your company name and license "
-        "in the title block, pay per job with no monthly fee."
+        f"{BRAND_NAME} turns one address into the permit PDF, site photo sheets, and editable "
+        "AutoCAD (.dwg and .dxf) drawings with your company and license in the title block, pay per "
+        "job with no monthly fee."
     )
     ask = "Want 1 free credit to run an upcoming address?"
     return subject, [hook, what, ask]
 
 
 def _night_drafting(ctx: dict[str, Any]) -> tuple[str, list[str]]:
-    """Angle 4: Stop burning evenings drafting plans or waiting on outside drafters."""
+    """Angle 4: Stop burning evenings on permit drawings or paying outside CAD drafters."""
     city, short, seed = ctx["city"], ctx["short"], ctx["seed"]
     where = f" in {city}" if city else ""
     subject = _pick(seed, "n_subj", (
@@ -153,14 +156,15 @@ def _night_drafting(ctx: dict[str, Any]) -> tuple[str, list[str]]:
         _safe_subject(f"{city} permit plans" if city else None, "residential permit plans"),
     ))
     hook = _pick(seed, "n_hook", (
-        f"Most electrical shops{where} either wait days on outside drafters or burn evenings drawing residential permit plans themselves.",
-        f"Waiting days on outside drafters or spending evenings putting together residential permit drawings{where} eats into billable hours fast.",
+        f"Most electrical shops{where} either burn evenings drawing permit plans or pay $300 to $500+ to outside CAD drafters.",
+        f"Spending evenings on permit drawings or waiting on outside CAD drafters{where} eats into billable time fast.",
     ))
     what = (
-        "We built a pay-per-packet generator (no subscription) that compiles the site plan, "
-        "single-line diagram, NEC 220 load calc, and UL spec sheets in minutes, ready for your review and sign-off."
+        f"{BRAND_NAME} is a pay-per-packet tool (no subscription) that compiles the site plan, "
+        "single-line diagram, NEC 220 load calc, site photo sheets, UL cut sheets, and editable "
+        "AutoCAD (.dwg and .dxf) files in minutes for your review and sign-off."
     )
-    ask = "Want me to send over 1 free credit so you can run a real address and see the output?"
+    ask = "Want me to send over 1 free credit so you can test a real address and see the CAD and PDF sheets?"
     return subject, [hook, what, ask]
 
 
@@ -217,21 +221,24 @@ def write_follow_up(context: dict[str, Any], step: int) -> str:
     if step >= 3:
         paragraphs = [
             f"Last ping on this. If you are all set on permit drawings right now, no worries. "
-            f"Whenever a{for_city} 200A upgrade, subpanel, or EV job hits your desk and you do not "
-            "want to spend the evening drafting, just reply here and I will drop you a free credit to try it."
+            f"Whenever a 200A upgrade, subpanel, or EV job{f' in {city}' if city else ''} hits your desk "
+            "and you do not want to pay a CAD drafter or spend the evening drafting, reply here and I will "
+            f"drop you a free {BRAND_NAME} credit to try it."
         ]
         return _with_greeting(facts, paragraphs)
 
     if facts["first_name"]:
         paragraphs = [
-            f"Quick bump in case you are out on jobs today. Happy to send 1 free permit credit "
-            f"(no card, no subscription) so you can test a real{for_city} address and see the "
-            "single-line and NEC 220 sheets with your license on the title block.",
-            "Want me to send the link over?",
+            f"Quick bump in case you are out on jobs today. Happy to send 1 free {BRAND_NAME} "
+            f"credit (no card, no subscription) so you can test a real{for_city} address and see "
+            "the single-line, NEC 220 calc, site photos, and AutoCAD (.dwg and .dxf) files with "
+            "your license on the title block.",
+            "Want me to send that over?",
         ]
     else:
         paragraphs = [
             f"Quick bump on this. Who handles residential permit submittals at {short}? "
-            f"Happy to send them 1 free{for_city} packet credit (no subscription) to test on a live job."
+            f"Happy to send them 1 free{for_city} {BRAND_NAME} credit (no subscription) to test "
+            "on a live job (PDF, site photos, and AutoCAD .dwg and .dxf)."
         ]
     return _with_greeting(facts, paragraphs)

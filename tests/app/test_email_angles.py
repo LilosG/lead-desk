@@ -529,9 +529,10 @@ def test_my_electrical_permit_four_angles():
         assert len(written["subject"]) <= 40
         assert written["subject"] == written["subject"].lower()
         assert "http" not in written["body"] and "www." not in written["body"]
-        assert "AutoCAD" not in written["body"] and "DXF" not in written["body"]
+        assert "AutoCAD" in written["body"] and ".dxf" in written["body"].lower()
+        assert "MyElectricalPermit" in written["body"]
         assert "None" not in written["body"] + written["subject"]
         no_city = mep_offer.write_email({**LEAD, "city": None}, key)
         assert "None" not in no_city["body"] + no_city["subject"]
     fup = mep_offer.write_follow_up(LEAD, 2)
-    assert "AutoCAD" not in fup and "DXF" not in fup and "None" not in fup
+    assert "AutoCAD" in fup and ".dxf" in fup.lower() and "MyElectricalPermit" in fup and "None" not in fup
