@@ -11,7 +11,8 @@ SEO_WEBSITES = "seo_websites"
 EV_PERMITS = "ev_permits"
 MY_ELECTRICAL_PERMIT = "my_electrical_permit"
 BEFORE_THEY_SELL = "before_they_sell"
-PERMIT_CAMPAIGNS = (EV_PERMITS, MY_ELECTRICAL_PERMIT)
+COMMERCIAL_ELECTRIC_PERMITS = "commercial_electric_permits"
+PERMIT_CAMPAIGNS = (EV_PERMITS, MY_ELECTRICAL_PERMIT, COMMERCIAL_ELECTRIC_PERMITS)
 DEFAULT_CAMPAIGN = SEO_WEBSITES
 # One business shouldn't hear two different pitches within this many days.
 COOLDOWN_DAYS = 30
@@ -26,6 +27,12 @@ REAL_ESTATE_AGENT = "real_estate_agent"
 REAL_ESTATE_BROKERAGE = "real_estate_brokerage"
 REAL_ESTATE_INVESTOR = "real_estate_investor"
 REAL_ESTATE_DEVELOPER = "real_estate_developer"
+COMMERCIAL_SIGN_COMPANY = "sign_company"
+COMMERCIAL_HVAC = "commercial_hvac"
+COMMERCIAL_ELECTRICIAN = "commercial_electrician"
+COMMERCIAL_PERMIT_VERTICALS = (
+    COMMERCIAL_SIGN_COMPANY, COMMERCIAL_HVAC, COMMERCIAL_ELECTRICIAN,
+)
 BEFORE_THEY_SELL_VERTICALS = (
     REAL_ESTATE_AGENT, REAL_ESTATE_BROKERAGE, REAL_ESTATE_INVESTOR, REAL_ESTATE_DEVELOPER,
 )
@@ -48,9 +55,13 @@ CAMPAIGNS = {
     EV_PERMITS: Campaign(EV_PERMITS, "ev_permit_offer", "Email + Gmail draft", False),
     MY_ELECTRICAL_PERMIT: Campaign(
         MY_ELECTRICAL_PERMIT, "mep_pro_offer", "Email + Gmail draft", False,
-        sender_brand="MyElectricalPermit.com",
+        sender_brand="MyElectricalPermit",
     ),
     # Agents, investors and developers carry far fewer Google reviews than trades.
+    COMMERCIAL_ELECTRIC_PERMITS: Campaign(
+        COMMERCIAL_ELECTRIC_PERMITS, "cep_commercial_offer", "Email + Gmail draft", False,
+        min_candidate_reviews=5, sender_brand="CommercialElectricPermits",
+    ),
     BEFORE_THEY_SELL: Campaign(
         BEFORE_THEY_SELL, "before_they_sell_offer", "Email + Gmail draft", False,
         min_candidate_reviews=5, sender_brand="Before They Sell, by Lilos Growth",

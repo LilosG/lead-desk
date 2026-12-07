@@ -243,6 +243,37 @@ LOCATION_PAGE_WORDS = [
 # omitted everywhere when None.
 # ---------------------------------------------------------------------------
 VERTICALS = {
+    "sign_company": {
+        "queries": [
+            "sign company",
+            "commercial sign installer",
+            "electric sign contractor",
+            "illuminated sign company",
+        ],
+        "priority": 1,
+        "profile": "home_service",
+        "case_study": None,
+    },
+    "commercial_hvac": {
+        "queries": [
+            "commercial hvac contractor",
+            "commercial air conditioning contractor",
+            "mechanical contractor hvac",
+        ],
+        "priority": 1,
+        "profile": "home_service",
+        "case_study": None,
+    },
+    "commercial_electrician": {
+        "queries": [
+            "commercial electrician",
+            "commercial electrical contractor",
+            "tenant improvement electrician",
+        ],
+        "priority": 1,
+        "profile": "home_service",
+        "case_study": None,
+    },
     "electrician": {
         "queries": ["electrician", "electrical contractor", "commercial electrician"],
         "priority": 1,

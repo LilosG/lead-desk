@@ -9,7 +9,7 @@ from typing import Any
 from psycopg_pool import ConnectionPool
 
 from app.campaigns import (
-    BEFORE_THEY_SELL, BEFORE_THEY_SELL_VERTICALS, COOLDOWN_DAYS, EV_PERMITS, MY_ELECTRICAL_PERMIT,
+    BEFORE_THEY_SELL, BEFORE_THEY_SELL_VERTICALS, COMMERCIAL_ELECTRIC_PERMITS, COMMERCIAL_PERMIT_VERTICALS, COOLDOWN_DAYS, EV_PERMITS, MY_ELECTRICAL_PERMIT,
     PERMIT_CAMPAIGNS, PERMIT_GAP_DAYS, PERMIT_JOBS_SQL, get_campaign,
 )
 
@@ -53,10 +53,31 @@ _ENDED_IN_PERMIT_PACKETS = f"""not exists (
     )"""
 # Before They Sell goes to agents, brokerages, investors and developers only.
 # The list is a module constant, never user input, so it is inlined.
+_CEP_VERTICALS = ", ".join(f"'{v}'" for v in COMMERCIAL_PERMIT_VERTICALS)
+_CEP_AUDIENCE = f"""(
+          coalesce(w.qualification, '') <> 'franchise'
+          and (
+                b.vertical in ({_CEP_VERTICALS})
+                or b.name ~* '(sign|signs|signage|commercial\\s+electric|commercial\\s+hvac|mechanical)'
+                or (
+                     b.vertical = 'electrician'
+                     and ({_PERMIT_JOBS} ? 'light_commercial' or b.name ~* 'commercial')
+                   )
+                or (
+                     b.vertical = 'hvac'
+                     and (
+                           b.name ~* '(commercial|mechanical)'
+                           or concat_ws(' ', array_to_string(we.offering_titles, ' '), we.title, we.meta_description)
+                              ~* '\\y(commercial|rooftop|rtu|package\\s+unit|tenant\\s+improvement)\\y'
+                         )
+                   )
+              )
+    )"""
 _BTS_AUDIENCE = "b.vertical in ({})".format(", ".join(f"'{v}'" for v in BEFORE_THEY_SELL_VERTICALS))
 _LEAD_RULES = {
     EV_PERMITS: f"and {_PERMIT_AUDIENCE}",
     MY_ELECTRICAL_PERMIT: f"and {_PERMIT_AUDIENCE} and {_ENDED_IN_PERMIT_PACKETS}",
+    COMMERCIAL_ELECTRIC_PERMITS: f"and {_CEP_AUDIENCE}",
     BEFORE_THEY_SELL: f"and {_BTS_AUDIENCE}",
 }
 
@@ -289,7 +310,7 @@ _BTS_ORDER = "fit_score desc nulls last, review_count desc nulls last, name"
 
 
 def default_order(campaign: str) -> str:
-    if campaign == BEFORE_THEY_SELL:
+    if campaign in (BEFORE_THEY_SELL, COMMERCIAL_ELECTRIC_PERMITS):
         return _BTS_ORDER
     return _EV_ORDER if campaign in PERMIT_CAMPAIGNS else _SEO_ORDER
 

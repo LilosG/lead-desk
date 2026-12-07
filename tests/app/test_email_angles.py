@@ -536,3 +536,33 @@ def test_my_electrical_permit_four_angles():
         assert "None" not in no_city["body"] + no_city["subject"]
     fup = mep_offer.write_follow_up(LEAD, 2)
     assert "AutoCAD" in fup and ".dxf" in fup.lower() and "MyElectricalPermit" in fup and "None" not in fup
+
+
+def test_commercial_electric_permits_four_angles_across_trades():
+    from app.campaigns import COMMERCIAL_ELECTRIC_PERMITS
+    from app.services import cep_offer
+
+    expected_keys = ("cad_drafter", "local_ahj", "scope_fit", "rollout_speed")
+    assert tuple(a.key for a in ANGLES[COMMERCIAL_ELECTRIC_PERMITS]) == expected_keys
+    assert ROTATION[COMMERCIAL_ELECTRIC_PERMITS] == expected_keys
+
+    trade_leads = [
+        {**LEAD, "name": "Pacific Coast Sign Co", "vertical": "sign_company", "city": "San Diego", "state": "CA"},
+        {**LEAD, "name": "Desert Mechanical HVAC", "vertical": "commercial_hvac", "city": "Phoenix", "state": "AZ"},
+        {**LEAD, "name": "Metro Commercial Electric", "vertical": "commercial_electrician", "city": "Dallas", "state": "TX"},
+    ]
+    for lead in trade_leads:
+        assert cep_offer.block_reason(lead) is None
+        for key in expected_keys:
+            written = cep_offer.write_email(lead, key)
+            assert _words(written["body"]) <= 90
+            assert len(written["subject"]) <= 40
+            assert written["subject"] == written["subject"].lower()
+            assert "http" not in written["body"] and "www." not in written["body"]
+            assert "AutoCAD" in written["body"] and ".dwg" in written["body"].lower()
+            assert "CommercialElectricPermits" in written["body"]
+            assert "None" not in written["body"] + written["subject"]
+        fup2 = cep_offer.write_follow_up(lead, 2)
+        fup3 = cep_offer.write_follow_up(lead, 3)
+        assert "CommercialElectricPermits" in fup2 and "AutoCAD" in fup2 and "None" not in fup2
+        assert "CommercialElectricPermits" in fup3 and "AutoCAD" in fup3 and "None" not in fup3

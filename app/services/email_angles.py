@@ -5,7 +5,7 @@ import hashlib
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from app.campaigns import BEFORE_THEY_SELL, EV_PERMITS, MY_ELECTRICAL_PERMIT, SEO_WEBSITES
+from app.campaigns import BEFORE_THEY_SELL, COMMERCIAL_ELECTRIC_PERMITS, EV_PERMITS, MY_ELECTRICAL_PERMIT, SEO_WEBSITES
 
 ROTATE = "rotate"
 BEST = "best"
@@ -25,10 +25,16 @@ ANGLES: dict[str, tuple[Angle, ...]] = {
         Angle("origin", "Origin story", "Peer contractor story about passing on permit-heavy jobs until drawing time dropped. No link."),
     ),
     MY_ELECTRICAL_PERMIT: (
-        Angle("pro_starter", "CAD Drafter + 1 Free Job", "Hits $300-$500+ CAD drafter cost + offers PDF, site photos, AutoCAD (.dwg/.dxf) & 1 free credit. No link."),
-        Angle("ahj_checklist", "Local AHJ + CAD/Photos", "Asks how they handle local building dept site plans/NEC 220/photos + offers AutoCAD & 1 free credit. No link."),
-        Angle("panel_closer", "200A Upgrade Closer", "Positions NEC 220 load calc + panel schedule to close 100A-to-200A bids + AutoCAD/photos & 1 free credit. No link."),
-        Angle("night_drafting", "No-Sub Evening Relief", "Contrasts outside CAD drafters & night drafting with pay-per-packet plans, AutoCAD/photos & 1 free credit. No link."),
+        Angle("pro_starter", "CAD Drafter + Sample PDF", "Contrasts outside CAD drafter delays + offers sample 200A PDF & AutoCAD (.dwg/.dxf) with their title block. No link."),
+        Angle("ahj_checklist", "Local AHJ + Sample Packet", "Asks how they handle local building dept site plans/NEC 220 + offers sample submittal packet & AutoCAD. No link."),
+        Angle("panel_closer", "200A Upgrade + Test Address", "Focuses on 100A-to-200A service upgrade submittals + offers a sample packet on an address they are quoting. No link."),
+        Angle("night_drafting", "Evening Relief + Sample PDF", "Contrasts evening drafting & outside drafters with 5-minute plans + offers sample PDF with their title block. No link."),
+    ),
+    COMMERCIAL_ELECTRIC_PERMITS: (
+        Angle("cad_drafter", "CAD Drafter + Sample PDF", "Contrasts outside CAD drafter turnaround with 5-minute commercial PDF + AutoCAD (.dwg/.dxf). No link."),
+        Angle("local_ahj", "Local Plan Check + .DWG", "Asks how they handle local commercial plan check site plans & calcs + offers sample packet. No link."),
+        Angle("scope_fit", "Trade Code Bottleneck", "Tailors NEC 600/Title 24 (Signs), NEC 440 (RTU HVAC), or NEC 220.87 (3-Phase/EV) + offers test address sample. No link."),
+        Angle("rollout_speed", "Estimator Time + Cut Sheets", "Hits estimator drafting time, vendor PDF merge & native AutoCAD (.dwg/.dxf) + offers sample packet. No link."),
     ),
     BEFORE_THEY_SELL: (
         Angle("before_listing", "Before the listing", "Zero-risk drop offering 3 to 5 live 1-page parcel briefs from local public records before the MLS. No link."),
@@ -50,6 +56,7 @@ RETIRED_LABELS: dict[str, dict[str, str]] = {
         "pro_starter": "Pro 1-free + 3-for-1",
     },
     MY_ELECTRICAL_PERMIT: {},
+    COMMERCIAL_ELECTRIC_PERMITS: {},
     BEFORE_THEY_SELL: {},
     SEO_WEBSITES: {
         "audit_attached": "Audit attached", "leader_vs_you": "Leader vs you",
@@ -61,6 +68,7 @@ RETIRED_LABELS: dict[str, dict[str, str]] = {
 ROTATION = {
     EV_PERMITS: ("sample", "project", "origin"),
     MY_ELECTRICAL_PERMIT: ("pro_starter", "ahj_checklist", "panel_closer", "night_drafting"),
+    COMMERCIAL_ELECTRIC_PERMITS: ("cad_drafter", "local_ahj", "scope_fit", "rollout_speed"),
     BEFORE_THEY_SELL: ("before_listing", "signal_question", "monday_list", "not_leads"),
     SEO_WEBSITES: ("chatgpt_pick", "competitor_gap", "website_draft"),
 }
