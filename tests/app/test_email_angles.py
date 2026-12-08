@@ -159,8 +159,8 @@ def test_the_website_draft_email():
     assert written["subject"] == "crazy electric website"
     assert written["angle"] == "website_draft"
     assert "Hi Dave," in written["body"]
-    assert "crazyelectricaz.com" in written["body"]
-    assert "Want me to send the link over?" in written["body"]
+    assert "Crazy Electric's site" in written["body"] and "crazyelectricaz.com" not in written["body"]
+    assert "Want me to send it over?" in written["body"]
 
 
 def test_the_offer_wording_matches_the_issue_that_triggered_the_email():
@@ -184,7 +184,7 @@ def test_website_email_has_no_link_attachment_or_review_comparison():
 
 @pytest.mark.parametrize("findings,has_viewport,expected", [
     ([{"signal": "broken_profile_link"}], True, "goes to an error page"),
-    ([{"signal": "website_not_on_gbp"}], True, "website isn't linked on the listing"),
+    ([{"signal": "website_not_on_gbp"}], True, "website is not linked on the listing"),
     ([{"signal": "no_ssl"}], True, '"Not secure" warning'),
     ([], False, "loads desktop-sized"),
     ([SLOW], True, "took 9 seconds"),
@@ -196,7 +196,7 @@ def test_each_hard_website_issue_renders_its_verified_opener(findings, has_viewp
 def test_no_homepage_detail_opens_on_the_site():
     signals = {**WEB["site_signals"], "has_viewport": True, "site_hook": None}
     written = _web(site_signals=signals)
-    assert "crazyelectricaz.com" in written["body"]
+    assert "Crazy Electric's site" in written["body"] and "crazyelectricaz.com" not in written["body"]
     assert isinstance(written["note"], str)
 def test_problems_are_verified_and_capped_at_two_most_serious_first():
     findings = [SLOW, {"signal": "no_ssl"}, {"signal": "broken_profile_link"}, {"signal": "no_click_to_call"}]
