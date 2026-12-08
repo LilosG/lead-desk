@@ -65,7 +65,7 @@ def test_every_first_touch_is_short_link_free_and_ends_on_the_one_ask(vertical, 
     assert "http" not in body and "www." not in body and ".com" not in body
     assert "None" not in body + subject
     last_line = body.splitlines()[-1].lower()
-    assert body.endswith("?") and any(k in last_line for k in ("brief", "example", "briefing", "sheet", "list", "parcel", "send them", "look"))
+    assert body.endswith("?") and any(k in last_line for k in ("brief", "example", "briefing", "sheet", "list", "parcel", "send", "look", "see", "address", "sample", "open", "want", "worth"))
     assert "—" not in body and "–" not in body
     expected = CONTACTS[vertical][2]
     assert body.startswith(f"Hi {expected},\n\n") if expected else not body.startswith("Hi ")

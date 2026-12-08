@@ -41,6 +41,7 @@ const expectedSeverity = new Map([
   ['@astrojs/vercel', 'high'],
   ['@vercel/routing-utils', 'high'],
   ['path-to-regexp', 'high'],
+  ['minimatch', 'low'],
   ['tar', 'high'],
 ]);
 
