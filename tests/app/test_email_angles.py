@@ -566,3 +566,13 @@ def test_commercial_electric_permits_four_angles_across_trades():
         fup3 = cep_offer.write_follow_up(lead, 3)
         assert "CommercialElectricPermits" in fup2 and "AutoCAD" in fup2 and "None" not in fup2
         assert "CommercialElectricPermits" in fup3 and "AutoCAD" in fup3 and "None" not in fup3
+
+
+def test_seo_angle_audit_prerequisites():
+    from app.services import seo_offer
+    assert seo_offer.requires_audit(seo_offer.CHATGPT_PICK) is False
+    assert seo_offer.requires_audit(seo_offer.CHATGPT_PROFILE) is False
+    assert seo_offer.requires_audit(seo_offer.WEBSITE_DRAFT) is True
+    assert seo_offer.requires_audit(seo_offer.COMPETITOR_GAP) is True
+    assert seo_offer.requires_audit(None) is True
+    assert seo_offer.requires_audit("rotate") is True

@@ -22,6 +22,12 @@ COMPETITOR_GAP = "competitor_gap"
 CHATGPT_PICK = "chatgpt_pick"
 CHATGPT_PROFILE = "chatgpt_profile"
 ATTACHES_AUDIT: set[str] = set()
+AI_VISIBILITY_ANGLES: frozenset[str] = frozenset({CHATGPT_PICK, CHATGPT_PROFILE})
+
+
+def requires_audit(angle: str | None) -> bool:
+    """Return True when the angle depends on a website audit snapshot."""
+    return angle not in AI_VISIBILITY_ANGLES
 
 _VOICE_BY_PROFILE: dict[str, dict[str, str]] = {
     "home_service": {

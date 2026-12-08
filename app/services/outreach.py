@@ -327,13 +327,18 @@ class OutreachService:
         safe = "".join(ch for ch in name if ch.isalnum() or ch in " &-").strip() or "Audit"
         return [(f"{safe} - Local Visibility Audit.pdf", render_audit_report_pdf(report))]
 
-    def ensure_current_audit(self, context: dict) -> dict:
-        """Every email is written from, and attaches, a current audit report."""
+    def ensure_current_audit(self, context: dict, *, allow_no_findings: bool = False) -> dict:
+        """Ensure a current audit snapshot when available; optionally allow clean sites to fall through to AI angles."""
         snapshot = context.get("audit_snapshot")
         version = snapshot.get("report_version", 0) if isinstance(snapshot, dict) else 0
         if self.audit_builder is None or version >= CURRENT_AUDIT_VERSION:
             return context
-        self.audit_builder(context["place_id"])
+        try:
+            self.audit_builder(context["place_id"])
+        except Exception as exc:
+            if allow_no_findings and exc.__class__.__name__ == "AuditReportError":
+                return context
+            raise
         return self.repository.draft_context(context["id"]) or context
 
     def _resolve_draft_grounding(
@@ -510,8 +515,8 @@ class OutreachService:
             raise OutreachBlocked(
                 "AI draft generation is currently available for email only"
             )
-        if uses_audit:
-            context = self.ensure_current_audit(context)
+        if uses_audit and seo_offer.requires_audit(angle):
+            context = self.ensure_current_audit(context, allow_no_findings=(angle in (None, ROTATE)))
 
         current = self.repository.get_item(item_id)
         if current is None:

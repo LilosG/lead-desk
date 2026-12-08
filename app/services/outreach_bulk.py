@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.services import seo_offer
+from app.services.email_angles import ROTATE
 from app.campaigns import DEFAULT_CAMPAIGN, get_campaign
 from app.services.audit_reports import AuditReportError, AuditReportService
 from app.services.outreach import (
@@ -74,13 +76,16 @@ def fast_track(
     resuming = bool(existing and existing.get("body") and existing.get("claim_signal") == campaign.claim_signal
                     and (existing.get("gmail_draft_id") or not uses_old_copy(existing)))
 
-    # 1. Fresh audit report (the email is written from it and attaches it).
-    if not resuming and campaign.uses_audit:
+    # 1. Fresh audit report when the requested angle can use one.
+    # Explicit AI-visibility angles skip the website audit; Rotate continues to
+    # AI-visibility routing when a clean website has no reportable audit findings.
+    if not resuming and campaign.uses_audit and seo_offer.requires_audit(angle):
         created = audits.create_default_reports([place_id])
         result = created[0] if created else {"status": "skipped", "detail": "no result"}
-        if result.get("status") != "created":
+        if result.get("status") == "created":
+            steps.append("audit")
+        elif angle not in (None, ROTATE):
             return stop("audit", result.get("detail") or "no reportable findings for an audit")
-        steps.append("audit")
 
     # 2. Queue (idempotent: returns the existing queue item if there is one).
     try:
