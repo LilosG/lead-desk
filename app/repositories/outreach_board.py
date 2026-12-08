@@ -130,7 +130,7 @@ def cooldown_join(place: str, campaign: str) -> str:
 
 
 _BOARD_CTE = """
-    with board as (
+    with board as materialized (
         select
             'queue' as kind,
             q.id::text as id,
@@ -193,7 +193,10 @@ _BOARD_CTE = """
             null,
             w.place_id,
             case
-                when coalesce(f.needs_manual_check, false) then 'verify'
+                when (b.site_checked_at is null and exists (
+                    select 1 from score_evidence se
+                    where se.score_id = w.score_id and se.signal = 'crawl_blocked'
+                )) then 'verify'
                 when cardinality(coalesce(w.emails_found, '{}'::text[])) > 0 then 'to_prep'
                 else 'call'
             end,
@@ -234,7 +237,6 @@ _BOARD_CTE = """
             {mockup_w}
         from v_lead_worklist w
         join businesses b on b.place_id = w.place_id
-        left join v_lead_findings f on f.place_id = w.place_id
         left join website_enrichment we on we.place_id = w.place_id
         {candidate_cooldown}
         where not exists (
@@ -247,9 +249,12 @@ _BOARD_CTE = """
               )
           and (w.qualification is null or w.qualification <> 'no_contact')
           and (
-                coalesce(f.needs_manual_check, false)
-                or cardinality(coalesce(w.emails_found, '{}'::text[])) > 0
+                cardinality(coalesce(w.emails_found, '{}'::text[])) > 0
                 or w.phone is not null
+                or (b.site_checked_at is null and exists (
+                    select 1 from score_evidence se
+                    where se.score_id = w.score_id and se.signal = 'crawl_blocked'
+                ))
               )
           and not exists (
                 select 1 from suppression s
@@ -328,7 +333,7 @@ def default_order(campaign: str) -> str:
 def hosted_cte(campaign: str) -> str:
     """The board plus who hosts each lead's email (null until looked up)."""
     return board_cte(campaign) + """,
-    hosted as (
+    hosted as materialized (
         select bd.*, eh.provider as email_host
         from board bd
         left join email_hosts eh on eh.domain = lower(split_part(bd.email, '@', 2))
@@ -406,60 +411,82 @@ class OutreachBoardRepository:
             order = ("case when cooldown_until is not null then 1 else 0 end, "
                      f"case when has_audit or mockup_status is not null then 0 else 1 end, {order}")
         cte = hosted_cte(campaign)
-        rows_query = f"""
-            {cte}
-            select *
-            from hosted
-            where stage = %(stage)s and {where}
-            order by {order}
-            limit %(limit)s offset %(offset)s
-        """
-        counts_query = f"""
-            {cte}
-            select stage, count(*) as count
-            from hosted
-            where {where}
-            group by stage
-        """
-        facets_query = f"""
-            {cte}
+        combined_query = f"""
+            {cte},
+            filtered as materialized (
+                select *
+                from hosted
+                where {where}
+            ),
+            page_rows as (
+                select *
+                from filtered
+                where stage = %(stage)s
+                order by {order}
+                limit %(limit)s offset %(offset)s
+            ),
+            stage_counts as (
+                select coalesce(jsonb_object_agg(stage, cnt), '{{}}'::jsonb) as counts
+                from (
+                    select stage, count(*) as cnt
+                    from filtered
+                    group by stage
+                ) sc
+            ),
+            board_facets as (
+                select
+                    coalesce(array_agg(distinct vertical order by vertical)
+                        filter (where vertical is not null), '{{}}'::text[]) as verticals,
+                    coalesce(array_agg(distinct market order by market)
+                        filter (where market is not null), '{{}}'::text[]) as markets
+                from board
+            )
             select
-                array_agg(distinct vertical order by vertical)
-                    filter (where vertical is not null) as verticals,
-                array_agg(distinct market order by market)
-                    filter (where market is not null) as markets
-            from board
+                coalesce((select jsonb_agg(to_jsonb(pr)) from page_rows pr), '[]'::jsonb) as rows_json,
+                (select counts from stage_counts) as counts_json,
+                (select verticals from board_facets) as verticals,
+                (select markets from board_facets) as markets
         """
         with self.pool.connection() as conn:
             with conn.cursor() as cur:
-                cur.execute(rows_query, {
+                cur.execute(combined_query, {
                     **params, "stage": stage, "limit": page_size,
                     "offset": (page - 1) * page_size,
                 })
-                rows = cur.fetchall()
-                cur.execute(counts_query, params)
-                counts = {r["stage"]: r["count"] for r in cur.fetchall()}
-                cur.execute(facets_query, _scope(campaign))
-                facets = cur.fetchone()
+                res = cur.fetchone()
         return {
-            "rows": rows,
-            "counts": counts,
-            "verticals": facets["verticals"] or [],
-            "markets": facets["markets"] or [],
+            "rows": res["rows_json"] or [],
+            "counts": res["counts_json"] or {},
+            "verticals": res["verticals"] or [],
+            "markets": res["markets"] or [],
         }
 
     def unhosted_domains(self, campaign: str, limit: int = 400) -> list[str]:
-        """Email domains on this campaign's board not yet looked up."""
-        query = f"""
-            {hosted_cte(campaign)}
-            select distinct lower(split_part(email, '@', 2)) as domain
-            from hosted
-            where email like '%%@%%' and email_host is null
+        """Email domains across active prospects/queue items not yet cached in email_hosts."""
+        query = """
+            with raw_emails as (
+                select q.to_address as email
+                from outreach_queue q
+                where q.campaign_key = %(campaign)s and q.to_address like '%%@%%'
+                union
+                select coalesce(b.manual_email, we.emails_found[1]) as email
+                from businesses b
+                left join website_enrichment we on we.place_id = b.place_id
+                where coalesce(b.manual_email, we.emails_found[1]) like '%%@%%'
+            ),
+            domains as (
+                select distinct lower(split_part(email, '@', 2)) as domain
+                from raw_emails
+            )
+            select d.domain
+            from domains d
+            left join email_hosts eh on eh.domain = d.domain
+            where d.domain <> '' and eh.domain is null
             limit %(limit)s
         """
         with self.pool.connection() as conn:
             with conn.cursor() as cur:
-                cur.execute(query, {**_scope(campaign), "limit": limit})
+                cur.execute(query, {"campaign": campaign, "limit": limit})
                 return [r["domain"] for r in cur.fetchall() if r["domain"]]
 
     def item(self, item_id: str) -> dict[str, Any] | None:

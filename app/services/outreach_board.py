@@ -33,6 +33,22 @@ STAGES: tuple[str, ...] = (
 )
 
 
+
+_DT_FIELDS = (
+    "gmail_draft_created_at", "gmail_draft_left_at", "contacted_at",
+    "updated_at", "cooldown_until", "last_touch_at",
+)
+
+
+def _hydrate_row_datetimes(row: dict[str, Any]) -> dict[str, Any]:
+    out = dict(row)
+    for k in _DT_FIELDS:
+        val = out.get(k)
+        if isinstance(val, str) and val:
+            out[k] = datetime.fromisoformat(val)
+    return out
+
+
 def cooldown_note(row: dict[str, Any]) -> str | None:
     until = row.get("cooldown_until")
     if not until or row.get("stage") not in {"to_prep", "review", "attention"}:
@@ -197,21 +213,24 @@ class OutreachBoardService:
             # "Qualified" is the SEO score. A campaign without an audit doesn't use it.
             filters["qualified_only"] = False
         hosts, rule = self.recipient_hosts(recipients)
-        if self.email_hosts is not None:
-            # Look up who hosts any new leads' email so the filter and badges are complete.
-            self.email_hosts.resolve(self.repository.unhosted_domains(campaign))
+        if self.email_hosts is not None and page == 1:
+            # Resolve any uncached email domains on initial load (cached in email_hosts thereafter).
+            unhosted = self.repository.unhosted_domains(campaign, limit=100)
+            if unhosted:
+                self.email_hosts.resolve(unhosted)
         data = self.repository.board(
             campaign=campaign, stage=stage, page=page, page_size=page_size, hosts=hosts, **filters,
         )
         counts = {name: int(data["counts"].get(name, 0)) for name in STAGES}
         total = counts.get(stage, 0)
+        hydrated_rows = [_hydrate_row_datetimes(r) for r in data["rows"]]
         return {
             "stage": stage,
             "counts": counts,
             "items": [{**row, "next_step": next_step({**row, "campaign_key": campaign}),
                        "lead_note": lead_note(row, campaign),
                        "follow_up_due": follow_up_is_due(row)}
-                      for row in data["rows"]],
+                      for row in hydrated_rows],
             "pagination": {
                 "page": page,
                 "page_size": page_size,
