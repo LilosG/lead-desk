@@ -34,7 +34,7 @@ ANGLES: dict[str, tuple[Angle, ...]] = {
         Angle("platform_decouple", "POS Builder Decouple", "Calls out POS/platform website builder + 6-restaurant proof + zero backend/POS changes."),
         Angle("event_leads", "Event & Group Leads", "Leads with 100%+ private dining/group event lead lift (tailored to Tripleseat when detected)."),
         Angle("gbp_visibility", "GBP + Local Visibility", "Leads with active GBP management + fast custom front-end driving direct reservations."),
-        Angle("speed_audit", "Mobile Speed & SEO", "Contrasts slow restaurant platform builders with a fast custom front-end + offers side-by-side."),
+        Angle("short_proof", "Short Proof Question", "45-word peer note with 6-restaurant proof + zero POS changes + direct interest question."),
     ),
     COMMERCIAL_ELECTRIC_PERMITS: (
         Angle("cad_drafter", "CAD Drafter + Sample PDF", "Contrasts outside CAD drafter turnaround with 5-minute commercial PDF + AutoCAD (.dwg/.dxf). No link."),
@@ -77,7 +77,7 @@ ROTATION = {
     MY_ELECTRICAL_PERMIT: ("pro_starter", "ahj_checklist", "panel_closer", "night_drafting"),
     COMMERCIAL_ELECTRIC_PERMITS: ("cad_drafter", "local_ahj", "scope_fit", "rollout_speed"),
     BEFORE_THEY_SELL: ("before_listing", "signal_question", "monday_list", "not_leads"),
-    RESTAURANT_WEBSITES: ("platform_decouple", "event_leads", "gbp_visibility", "speed_audit"),
+    RESTAURANT_WEBSITES: ("platform_decouple", "event_leads", "gbp_visibility", "short_proof"),
     SEO_WEBSITES: ("chatgpt_pick", "competitor_gap", "website_draft"),
 }
 
