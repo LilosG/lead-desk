@@ -245,10 +245,10 @@ LOCATION_PAGE_WORDS = [
 VERTICALS = {
     "sign_company": {
         "queries": [
-            "sign company",
-            "commercial sign installer",
-            "electric sign contractor",
-            "illuminated sign company",
+            "channel letter signs",
+            "commercial sign contractor",
+            "monument signs",
+            "commercial sign installation",
         ],
         "priority": 1,
         "profile": "home_service",

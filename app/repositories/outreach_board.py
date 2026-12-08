@@ -54,11 +54,21 @@ _ENDED_IN_PERMIT_PACKETS = f"""not exists (
 # Before They Sell goes to agents, brokerages, investors and developers only.
 # The list is a module constant, never user input, so it is inlined.
 _CEP_VERTICALS = ", ".join(f"'{v}'" for v in COMMERCIAL_PERMIT_VERTICALS)
+_SIGN_NOISE_NAME = r"\\y(print|printing|printer|banner|banners|vinyl|wrap|wraps|decal|decals|t-?shirt|apparel|embroidery|copy|copies|custom\\s+neon|neon\\s+art|metal\\s+sign\\s+with\\s+led|wedding|notary|engraving|trophy|awards?)\\y"
+_SIGN_EXTERIOR_PROOF = r"\\y(channel\\s+letters?|monument\\s+signs?|pylon\\s+signs?|storefront\\s+signs?|building\\s+signs?|cabinet\\s+signs?|exterior\\s+signs?|sign\\s+permits?|c-?45|ul\\s*48|sign\\s+installation|electric\\s+signs?)\\y"
 _CEP_AUDIENCE = f"""(
           coalesce(w.qualification, '') <> 'franchise'
+          and not (
+                (b.vertical = 'sign_company' or b.name ~* '\\y(sign|signs|signage)\\y')
+                and b.name ~* '{_SIGN_NOISE_NAME}'
+                and not (
+                      concat_ws(' ', array_to_string(we.offering_titles, ' '), we.title, we.meta_description)
+                      ~* '{_SIGN_EXTERIOR_PROOF}'
+                )
+          )
           and (
                 b.vertical in ({_CEP_VERTICALS})
-                or b.name ~* '(sign|signs|signage|commercial\\s+electric|commercial\\s+hvac|mechanical)'
+                or b.name ~* '(channel\\s+letter|monument\\s+sign|electric\\s+sign|commercial\\s+sign|commercial\\s+electric|commercial\\s+hvac|mechanical)'
                 or (
                      b.vertical = 'electrician'
                      and ({_PERMIT_JOBS} ? 'light_commercial' or b.name ~* 'commercial')

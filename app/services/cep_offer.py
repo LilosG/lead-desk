@@ -7,6 +7,7 @@ and low-friction sample-PDF + editable AutoCAD (.dwg and .dxf) CTAs.
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -90,11 +91,31 @@ def resolve_trade(context: dict[str, Any]) -> TradeProfile:
     return TRADES["electric"]
 
 
+_SIGN_NOISE_RE = re.compile(
+    r"\b(print|printing|banner|banners|vinyl|wrap|wraps|decal|t-?shirt|apparel|embroidery|custom\s+neon|neon\s+art|metal\s+sign\s+with\s+led|wedding|notary|engraving|trophy)\b",
+    re.I,
+)
+_SIGN_EXTERIOR_RE = re.compile(
+    r"\b(channel\s+letters?|monument\s+signs?|pylon\s+signs?|storefront\s+signs?|building\s+signs?|cabinet\s+signs?|sign\s+permits?|c-?45|ul\s*48|sign\s+installation)\b",
+    re.I,
+)
+
+
 def block_reason(context: dict[str, Any]) -> str | None:
     if (context.get("qualification") or "").strip().lower() == "franchise":
         return f"{LABEL} skips national franchises."
     vertical = (context.get("vertical") or "").strip().lower()
     name = (context.get("name") or "").lower()
+    if _SIGN_NOISE_RE.search(name):
+        site_blob = " ".join(
+            str(x or "") for x in (
+                context.get("title"),
+                context.get("meta_description"),
+                " ".join(context.get("offering_titles") or []),
+            )
+        )
+        if not _SIGN_EXTERIOR_RE.search(site_blob):
+            return f"{LABEL} skips print, banner, and consumer neon decor shops."
     allowed_verticals = {
         COMMERCIAL_SIGN_COMPANY,
         COMMERCIAL_HVAC,
