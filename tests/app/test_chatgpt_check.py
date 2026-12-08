@@ -165,9 +165,10 @@ def test_the_chatgpt_pick_email():
     assert written["body"] == (
         "Hi Dave,\n\n"
         "Checked who ChatGPT recommends for electricians in Phoenix today. "
-        "It named Sparks Electric, Volt Pros and Amp Brothers Electrical. Five Point didn't come up.\n\n"
-        "Usually that comes down to 2 or 3 missing signals on fivepointelectric.com. "
-        "I noted what Sparks Electric has set up that you're missing. Want me to send over the exact prompt and what showed up?"
+        "It named Sparks Electric, Volt Pros and Amp Brothers Electrical. Five Point did not come up.\n\n"
+        "Unlike Google, AI search only names 2 or 3 shops and stops. "
+        "Usually it comes down to 2 or 3 missing signals on your site. "
+        "Want me to send over the exact prompt and what Sparks Electric has set up?"
     )
 
 
@@ -191,9 +192,9 @@ def test_the_profile_email():
     assert written["subject"] == "five point chatgpt profile"
     assert written["body"] == (
         "Hi Dave,\n\n"
-        "OpenAI is rolling out business profiles in ChatGPT. A business claims its profile, verifies it, "
-        "and can see how often ChatGPT mentions it.\n\n"
-        "Want me to check whether Five Point has one yet and walk you through claiming it?"
+        "OpenAI is rolling out business profiles in ChatGPT so local businesses can verify their details "
+        "and see how often ChatGPT recommends them.\n\n"
+        "Want me to check whether Five Point has one yet and send over the steps to claim it?"
     )
     assert seo_offer.write_email({**LEAD, "website_url": "https://facebook.com/fivepoint"}, "chatgpt_profile") is None
 
@@ -210,7 +211,7 @@ def test_each_angle_gets_its_own_follow_up():
         "Hi Dave,\n\nQuick bump: I still have that ChatGPT prompt and breakdown for Five Point pulled together. "
         "Want me to send it over?")
     assert "ChatGPT profile steps for Five Point" in seo_offer.write_follow_up({**LEAD, "angle": "chatgpt_profile"}, 2)
-    assert "homepage draft" in seo_offer.write_follow_up({**LEAD, "angle": "website_draft"}, 2)
+    assert "mobile page preview" in seo_offer.write_follow_up({**LEAD, "angle": "website_draft"}, 2)
 
 
 # --- routing ---

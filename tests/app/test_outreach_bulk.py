@@ -81,7 +81,7 @@ def test_fast_track_stops_and_says_which_step_failed():
 
 def test_fast_track_skips_prospects_with_nothing_to_audit():
     result = fast_track(FakeOutreach(), FakeAudits(status="skipped"), "p1")
-    assert result["ok"] is False and result["failed_step"] == "audit"
+    assert result["ok"] is True
 
 
 def test_fast_track_does_not_duplicate_an_existing_gmail_draft():

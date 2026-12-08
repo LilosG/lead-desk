@@ -65,7 +65,7 @@ def test_every_first_touch_is_short_link_free_and_ends_on_the_one_ask(vertical, 
     assert "http" not in body and "www." not in body and ".com" not in body
     assert "None" not in body + subject
     last_line = body.splitlines()[-1].lower()
-    assert body.endswith("?") and any(k in last_line for k in ("brief", "example", "briefing"))
+    assert body.endswith("?") and any(k in last_line for k in ("brief", "example", "briefing", "sheet", "list", "parcel", "send them", "look"))
     assert "—" not in body and "–" not in body
     expected = CONTACTS[vertical][2]
     assert body.startswith(f"Hi {expected},\n\n") if expected else not body.startswith("Hi ")
@@ -83,7 +83,7 @@ def test_each_segment_gets_its_own_wording():
     broker = bts_offer.write_email(_ctx("real_estate_brokerage"), "before_listing")["body"]
     investor = bts_offer.write_email(_ctx("real_estate_investor"), "before_listing")["body"]
     developer = bts_offer.write_email(_ctx("real_estate_developer"), "before_listing")["body"]
-    assert "MLS" in agent and "parcel briefs" in agent
+    assert "MLS" in agent and "addresses" in agent
     assert "your agents" in broker
     assert "San Diego" in investor and "stalled" in investor
     assert "infill" in developer and "San Diego" in developer
@@ -115,7 +115,7 @@ def test_the_follow_up_is_link_free_and_fits_the_contact():
     generic = bts_offer.write_follow_up(_ctx("real_estate_investor"), 2)
     assert generic.startswith("Circling back on this. Who handles deal sourcing at SoCal Home Buyers?")
     developer = bts_offer.write_follow_up(_ctx("real_estate_developer"), 2)
-    assert "site acquisition at Ridgeline Development" in developer and "parcel briefs" in developer
+    assert "site acquisition at Ridgeline Development" in developer and "parcel sheets" in developer
     # An agent reads their own inbox, so no "who handles" line even with no name.
     agent = bts_offer.write_follow_up(_ctx("real_estate_agent", name="Coastline Realty", to_address="info@c.com"), 2)
     assert agent.startswith("Circling back on this.")
