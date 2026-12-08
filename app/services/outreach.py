@@ -7,7 +7,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from app.campaigns import (
-    BEFORE_THEY_SELL, COMMERCIAL_ELECTRIC_PERMITS, DEFAULT_CAMPAIGN, EV_PERMITS, MY_ELECTRICAL_PERMIT, get_campaign,
+    BEFORE_THEY_SELL, COMMERCIAL_ELECTRIC_PERMITS, DEFAULT_CAMPAIGN, EV_PERMITS, MY_ELECTRICAL_PERMIT, RESTAURANT_WEBSITES, get_campaign,
 )
 from app.integrations.gmail import GmailDraftClient, GmailDraftError
 from app.integrations.openrouter import CLAIM_TOKEN, OpenRouterClient, OpenRouterError
@@ -21,7 +21,7 @@ from app.services.outreach_audit_copy import (
     contact_first_name,
     personal_greeting,
 )
-from app.services import bts_offer, cep_offer, mep_offer, permit_offer, seo_offer
+from app.services import bts_offer, cep_offer, mep_offer, permit_offer, restaurant_offer, seo_offer
 from app.services.chatgpt_check import ChatGPTCheckService, has_gap
 from app.services.email_hosts import EmailHostService
 from app.services.email_angles import (
@@ -64,6 +64,7 @@ FIXED_OFFERS = {
     MY_ELECTRICAL_PERMIT: mep_offer,
     COMMERCIAL_ELECTRIC_PERMITS: cep_offer,
     BEFORE_THEY_SELL: bts_offer,
+    RESTAURANT_WEBSITES: restaurant_offer,
 }
 
 

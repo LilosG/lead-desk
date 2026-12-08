@@ -243,6 +243,19 @@ LOCATION_PAGE_WORDS = [
 # omitted everywhere when None.
 # ---------------------------------------------------------------------------
 VERTICALS = {
+    "restaurant": {
+        "queries": [
+            "full service restaurant",
+            "steakhouse restaurant",
+            "italian restaurant",
+            "seafood restaurant",
+            "gastropub restaurant",
+            "private dining restaurant",
+        ],
+        "priority": 1,
+        "profile": "restaurant",
+        "case_study": "6 restaurants: 100%+ increase in event/group leads, custom front-end + managed GBP with zero POS changes",
+    },
     "sign_company": {
         "queries": [
             "channel letter signs",

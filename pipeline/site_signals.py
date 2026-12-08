@@ -440,11 +440,61 @@ def site_hook(text: str, now_year: int | None = None) -> dict[str, str] | None:
     return None
 
 
-# Hosted site builders, by the host they serve from or the generator they declare.
-_BUILDER_HOSTS = {"toast": ("toasttab.com", "toast.site"), "square": ("square.site", "squareup.com")}
+# Hosted site builders, by the host they serve from, generator meta tag, or
+# page-shell asset CDNs (<script src> / <link href>). Never match plain <a href>
+# links so custom sites that merely link out to Toast/Square ordering aren't
+# misclassified as platform-hosted websites.
+_BUILDER_HOSTS = {
+    "toast": ("toasttab.com", "toast.site"),
+    "square": ("square.site", "squareup.com"),
+    "popmenu": ("popmenu.com",),
+    "bentobox": ("getbento.com",),
+    "spothopper": ("spothopperapp.com",),
+    "owner": ("owner.com",),
+}
+
+_BUILDER_ASSET_MARKERS = {
+    "toast": ("cdn.toasttab.com", "toasttab.com/restaurants/assets", "toast-websites"),
+    "popmenu": ("popmenucloud.com", "cdn.popmenu.com", "popmenu.com/assets"),
+    "bentobox": ("media-cdn.getbento.com", "theme-assets.getbento.com", "getbento.com/static"),
+    "spothopper": ("static.spotapps.co", "spothopperapp.com/static"),
+    "owner": ("cdn.owner.com", "owner.com/static"),
+    "square": ("cdn1.editmysite.com", "square.site/assets"),
+}
+
+RESTAURANT_PLATFORM_BUILDERS = {
+    "toast": "Toast Websites",
+    "popmenu": "Popmenu",
+    "bentobox": "BentoBox",
+    "spothopper": "SpotHopper",
+    "owner": "Owner.com",
+    "square": "Square Online",
+}
+
+_HOSPITALITY_WIDGETS = {
+    "events": {
+        "tripleseat": ("tripleseat.com",),
+        "perfectvenue": ("perfectvenue.com",),
+        "gather": ("gatherhere.com",),
+    },
+    "reservations": {
+        "opentable": ("opentable.com",),
+        "resy": ("resy.com",),
+        "tock": ("exploretock.com",),
+        "sevenrooms": ("sevenrooms.com",),
+    },
+    "ordering": {
+        "toast": ("order.toasttab.com", "toasttab.com/local/order", "toasttab.com/online"),
+        "square": ("squareup.com/store", "square.site"),
+        "olo": ("olo.com",),
+        "chownow": ("chownow.com",),
+        "slice": ("slicelife.com",),
+        "doordash_storefront": ("order.online",),
+    },
+}
 
 
-def site_builder(final_url: str, soup: BeautifulSoup) -> str | None:
+def site_builder(final_url: str, soup: BeautifulSoup, html: str = "") -> str | None:
     host = urlparse(final_url).netloc.lower().removeprefix("www.")
     for name, hosts in _BUILDER_HOSTS.items():
         if any(host == h or host.endswith("." + h) for h in hosts):
@@ -455,7 +505,39 @@ def site_builder(final_url: str, soup: BeautifulSoup) -> str | None:
         return "toast"
     if "square online" in content or "weebly" in content:
         return "square"
+    if "popmenu" in content:
+        return "popmenu"
+    if "bentobox" in content or "getbento" in content:
+        return "bentobox"
+    if "spothopper" in content:
+        return "spothopper"
+
+    asset_urls = " ".join(
+        (tag.get("src") or tag.get("href") or "").lower()
+        for tag in soup.find_all(["script", "link"])
+        if tag.get("src") or tag.get("href")
+    )
+    for name, markers in _BUILDER_ASSET_MARKERS.items():
+        if any(m in asset_urls for m in markers):
+            return name
     return None
+
+
+def hospitality_stack(soup: BeautifulSoup, html: str = "") -> dict[str, list[str]]:
+    """Detect operational/revenue widgets (events, reservations, ordering)."""
+    refs = " ".join(
+        (tag.get("href") or tag.get("src") or "").lower()
+        for tag in soup.find_all(["a", "script", "iframe", "form"])
+        if tag.get("href") or tag.get("src")
+    )
+    low = f"{refs} {html.lower()}" if html else refs
+    return {
+        category: [
+            name for name, markers in platforms.items()
+            if any(m in low for m in markers)
+        ]
+        for category, platforms in _HOSPITALITY_WIDGETS.items()
+    }
 
 
 def collect(
@@ -535,7 +617,8 @@ def collect(
                          urlparse(final_url).netloc.removeprefix("www."), fetch_page),
         "owner_name": owner_name([text, *(other_page_texts or [])], nodes),
         "site_hook": site_hook(text),
-        "site_builder": site_builder(final_url, soup),
+        "site_builder": site_builder(final_url, soup, html),
+        "hospitality_stack": hospitality_stack(soup, html),
         "offering_paths": len(offering_paths),
         "location_paths": len(location_paths),
         "service_city_paths": len(pairs),
@@ -584,6 +667,13 @@ def findings(signals: dict | None, profile: str) -> list[dict[str, Any]]:
         add("ai_crawlers_blocked", "high", 6,
             f"The site's robots.txt blocks {', '.join(blocked)}, so those tools can't read it.",
             blocked=blocked)
+    builder = signals.get("site_builder")
+    if builder in RESTAURANT_PLATFORM_BUILDERS:
+        label = RESTAURANT_PLATFORM_BUILDERS[builder]
+        add("restaurant_platform_builder", "high", 7,
+            f"The website is hosted on {label}, which caps local SEO and page speed. "
+            "Moving the front-end to a fast custom site keeps POS and ordering untouched.",
+            builder=builder)
     if signals.get("js_only"):
         add("js_only_content", "high", 6,
             "The page text only appears after JavaScript runs. Many AI crawlers don't run "

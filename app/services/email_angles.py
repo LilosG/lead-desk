@@ -5,7 +5,7 @@ import hashlib
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from app.campaigns import BEFORE_THEY_SELL, COMMERCIAL_ELECTRIC_PERMITS, EV_PERMITS, MY_ELECTRICAL_PERMIT, SEO_WEBSITES
+from app.campaigns import BEFORE_THEY_SELL, COMMERCIAL_ELECTRIC_PERMITS, EV_PERMITS, MY_ELECTRICAL_PERMIT, RESTAURANT_WEBSITES, SEO_WEBSITES
 
 ROTATE = "rotate"
 BEST = "best"
@@ -29,6 +29,12 @@ ANGLES: dict[str, tuple[Angle, ...]] = {
         Angle("ahj_checklist", "Local AHJ + Sample Packet", "Asks how they handle local building dept site plans/NEC 220 + offers sample submittal packet & AutoCAD. No link."),
         Angle("panel_closer", "200A Upgrade + Test Address", "Focuses on 100A-to-200A service upgrade submittals + offers a sample packet on an address they are quoting. No link."),
         Angle("night_drafting", "Evening Relief + Sample PDF", "Contrasts evening drafting & outside drafters with 5-minute plans + offers sample PDF with their title block. No link."),
+    ),
+    RESTAURANT_WEBSITES: (
+        Angle("platform_decouple", "POS Builder Decouple", "Calls out POS/platform website builder + 6-restaurant proof + zero backend/POS changes."),
+        Angle("event_leads", "Event & Group Leads", "Leads with 100%+ private dining/group event lead lift (tailored to Tripleseat when detected)."),
+        Angle("gbp_visibility", "GBP + Local Visibility", "Leads with active GBP management + fast custom front-end driving direct reservations."),
+        Angle("speed_audit", "Mobile Speed & SEO", "Contrasts slow restaurant platform builders with a fast custom front-end + offers side-by-side."),
     ),
     COMMERCIAL_ELECTRIC_PERMITS: (
         Angle("cad_drafter", "CAD Drafter + Sample PDF", "Contrasts outside CAD drafter turnaround with 5-minute commercial PDF + AutoCAD (.dwg/.dxf). No link."),
@@ -58,6 +64,7 @@ RETIRED_LABELS: dict[str, dict[str, str]] = {
     MY_ELECTRICAL_PERMIT: {},
     COMMERCIAL_ELECTRIC_PERMITS: {},
     BEFORE_THEY_SELL: {},
+    RESTAURANT_WEBSITES: {},
     SEO_WEBSITES: {
         "audit_attached": "Audit attached", "leader_vs_you": "Leader vs you",
         "ai_search": "AI / ChatGPT search", "competitor": "Competitor gap", "local_gap": "Local gap",
@@ -70,6 +77,7 @@ ROTATION = {
     MY_ELECTRICAL_PERMIT: ("pro_starter", "ahj_checklist", "panel_closer", "night_drafting"),
     COMMERCIAL_ELECTRIC_PERMITS: ("cad_drafter", "local_ahj", "scope_fit", "rollout_speed"),
     BEFORE_THEY_SELL: ("before_listing", "signal_question", "monday_list", "not_leads"),
+    RESTAURANT_WEBSITES: ("platform_decouple", "event_leads", "gbp_visibility", "speed_audit"),
     SEO_WEBSITES: ("chatgpt_pick", "competitor_gap", "website_draft"),
 }
 

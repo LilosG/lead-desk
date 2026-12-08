@@ -9,7 +9,7 @@ from typing import Any
 from psycopg_pool import ConnectionPool
 
 from app.campaigns import (
-    BEFORE_THEY_SELL, BEFORE_THEY_SELL_VERTICALS, COMMERCIAL_ELECTRIC_PERMITS, COMMERCIAL_PERMIT_VERTICALS, COOLDOWN_DAYS, EV_PERMITS, MY_ELECTRICAL_PERMIT,
+    BEFORE_THEY_SELL, BEFORE_THEY_SELL_VERTICALS, COMMERCIAL_ELECTRIC_PERMITS, COMMERCIAL_PERMIT_VERTICALS, COOLDOWN_DAYS, EV_PERMITS, MY_ELECTRICAL_PERMIT, RESTAURANT_VERTICALS, RESTAURANT_WEBSITES,
     PERMIT_CAMPAIGNS, PERMIT_GAP_DAYS, PERMIT_JOBS_SQL, get_campaign,
 )
 
@@ -84,11 +84,13 @@ _CEP_AUDIENCE = f"""(
               )
     )"""
 _BTS_AUDIENCE = "b.vertical in ({})".format(", ".join(f"'{v}'" for v in BEFORE_THEY_SELL_VERTICALS))
+_RESTAURANT_AUDIENCE = "b.vertical in ({})".format(", ".join(f"'{v}'" for v in RESTAURANT_VERTICALS))
 _LEAD_RULES = {
     EV_PERMITS: f"and {_PERMIT_AUDIENCE}",
     MY_ELECTRICAL_PERMIT: f"and {_PERMIT_AUDIENCE} and {_ENDED_IN_PERMIT_PACKETS}",
     COMMERCIAL_ELECTRIC_PERMITS: f"and {_CEP_AUDIENCE}",
     BEFORE_THEY_SELL: f"and {_BTS_AUDIENCE}",
+    RESTAURANT_WEBSITES: f"and {_RESTAURANT_AUDIENCE}",
 }
 
 
@@ -325,7 +327,7 @@ _BTS_ORDER = "fit_score desc nulls last, review_count desc nulls last, name"
 
 
 def default_order(campaign: str) -> str:
-    if campaign in (BEFORE_THEY_SELL, COMMERCIAL_ELECTRIC_PERMITS):
+    if campaign in (BEFORE_THEY_SELL, COMMERCIAL_ELECTRIC_PERMITS, RESTAURANT_WEBSITES):
         return _BTS_ORDER
     return _EV_ORDER if campaign in PERMIT_CAMPAIGNS else _SEO_ORDER
 

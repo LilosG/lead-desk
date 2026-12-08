@@ -174,4 +174,48 @@ for label, passed in checks:
     print(f"  {'PASS' if passed else 'FAIL'}  {label}")
     ok = ok and passed
 print("\n" + ("ALL CHECKS PASSED" if ok else "*** SOME CHECKS FAILED ***"))
+
+
+def test_hospitality_platform_detection():
+    # Custom domain on Toast Websites (CDN asset) IS detected as toast builder.
+    toast_html = """<html><head>
+        <script src="https://cdn.toasttab.com/assets/site.js"></script>
+    </head><body><h1>Bistro</h1></body></html>"""
+    soup = SS.BeautifulSoup(toast_html, "html.parser")
+    assert SS.site_builder("https://mybistro.com/", soup, toast_html) == "toast"
+
+    # Custom site linking OUT to Toast ordering is NOT a toast website builder,
+    # but Toast ordering + Tripleseat + OpenTable ARE captured in hospitality_stack.
+    custom_html = """<html><head>
+        <script src="https://api.tripleseat.com/v1/leads/widget.js"></script>
+    </head><body>
+        <a href="https://order.toasttab.com/online/my-bistro">Order Online</a>
+        <a href="https://www.opentable.com/r/my-bistro">Reserve</a>
+    </body></html>"""
+    soup2 = SS.BeautifulSoup(custom_html, "html.parser")
+    assert SS.site_builder("https://mybistro.com/", soup2, custom_html) is None
+    stack = SS.hospitality_stack(soup2, custom_html)
+    assert stack["ordering"] == ["toast"]
+    assert stack["events"] == ["tripleseat"]
+    assert stack["reservations"] == ["opentable"]
+
+    # Popmenu, BentoBox, SpotHopper, Owner.com custom-domain detection.
+    for expected, asset in [
+        ("popmenu", "https://cdn.popmenu.com/app.js"),
+        ("bentobox", "https://media-cdn.getbento.com/theme.css"),
+        ("spothopper", "https://static.spotapps.co/web/app.js"),
+        ("owner", "https://cdn.owner.com/bundle.js"),
+    ]:
+        h = f'<html><head><script src="{asset}"></script></head><body>Hi</body></html>'
+        s = SS.BeautifulSoup(h, "html.parser")
+        assert SS.site_builder("https://example-eats.com/", s, h) == expected
+
+    # findings() surfaces restaurant_platform_builder with 7 points.
+    found = SS.findings({"site_builder": "popmenu"}, "restaurant")
+    assert any(f["signal"] == "restaurant_platform_builder" and f["points"] == 7 for f in found)
+
+
+test_hospitality_platform_detection()
+print("  PASS  hospitality platform & widget detection (no false positives)")
+
 raise SystemExit(0 if ok else 1)

@@ -8,12 +8,12 @@ from typing import Any, Literal
 
 import requests
 
-from app.campaigns import BEFORE_THEY_SELL, CAMPAIGNS, COMMERCIAL_ELECTRIC_PERMITS, EV_PERMITS, PERMIT_CAMPAIGNS, PERMIT_JOB_LABELS, get_campaign
+from app.campaigns import BEFORE_THEY_SELL, CAMPAIGNS, COMMERCIAL_ELECTRIC_PERMITS, EV_PERMITS, PERMIT_CAMPAIGNS, PERMIT_JOB_LABELS, RESTAURANT_WEBSITES, get_campaign
 from app.core.config import Settings, get_settings
 from app.integrations.gmail import GmailDraftClient, GmailDraftError, GmailReadScopeMissingError
 from app.repositories.outreach_board import OutreachBoardRepository
 from app.repositories.outreach_gmail import OutreachGmailRepository
-from app.services import bts_offer, cep_offer
+from app.services import bts_offer, cep_offer, restaurant_offer
 from app.services.email_angles import angle_label, angle_options
 from app.services.email_hosts import PROVIDERS, EmailHostService, describe
 from app.services.outreach import (
@@ -88,6 +88,8 @@ def follow_up_step(row: dict[str, Any], now: datetime | None = None) -> str:
 
 def lead_note(row: dict[str, Any], campaign: str) -> str | None:
     """Why this lead sits where it does in this campaign's list."""
+    if campaign == RESTAURANT_WEBSITES:
+        return restaurant_offer.lead_summary(row)
     if campaign == COMMERCIAL_ELECTRIC_PERMITS:
         trade = cep_offer.resolve_trade(row)
         revs = [f"{int(row['review_count']):,} reviews"] if row.get('review_count') is not None else []

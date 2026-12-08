@@ -12,6 +12,7 @@ EV_PERMITS = "ev_permits"
 MY_ELECTRICAL_PERMIT = "my_electrical_permit"
 BEFORE_THEY_SELL = "before_they_sell"
 COMMERCIAL_ELECTRIC_PERMITS = "commercial_electric_permits"
+RESTAURANT_WEBSITES = "restaurant_websites"
 PERMIT_CAMPAIGNS = (EV_PERMITS, MY_ELECTRICAL_PERMIT, COMMERCIAL_ELECTRIC_PERMITS)
 DEFAULT_CAMPAIGN = SEO_WEBSITES
 # One business shouldn't hear two different pitches within this many days.
@@ -36,6 +37,7 @@ COMMERCIAL_PERMIT_VERTICALS = (
 BEFORE_THEY_SELL_VERTICALS = (
     REAL_ESTATE_AGENT, REAL_ESTATE_BROKERAGE, REAL_ESTATE_INVESTOR, REAL_ESTATE_DEVELOPER,
 )
+RESTAURANT_VERTICALS = ("restaurant",)
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,10 @@ CAMPAIGNS = {
     BEFORE_THEY_SELL: Campaign(
         BEFORE_THEY_SELL, "before_they_sell_offer", "Email + Gmail draft", False,
         min_candidate_reviews=5, sender_brand="Before They Sell, by Lilos Growth",
+    ),
+    RESTAURANT_WEBSITES: Campaign(
+        RESTAURANT_WEBSITES, "restaurant_website_offer", "Email + Gmail draft", False,
+        min_candidate_reviews=100, sender_brand="Lilos Growth",
     ),
 }
 
