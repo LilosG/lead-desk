@@ -122,6 +122,19 @@ GRID_SPACING_KM = 8.0
 # profile, which is intentionally broad so it errs toward NOT claiming a gap.
 # ---------------------------------------------------------------------------
 NICHE_PROFILES = {
+    "restaurant": {
+        "offering_label": "menu and dining pages",
+        "offering_singular": "experience",
+        "location_label": "hours and location details",
+        "offering_words": [
+            "menu", "dinner", "lunch", "brunch", "breakfast", "drinks",
+            "cocktail", "wine", "beer", "happy-hour", "dessert",
+            "reservation", "book-a-table", "opentable", "resy", "tock",
+            "order", "online-ordering", "takeout", "pickup", "delivery",
+            "catering", "private-dining", "private-events", "events",
+            "banquet", "group-dining", "party", "gift-card",
+        ],
+    },
     "home_service": {
         "offering_label": "service pages",
         "offering_singular": "service",

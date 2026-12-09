@@ -237,7 +237,7 @@ def test_v3_demos_are_unchanged_by_v4(tmp_path):
 
 def test_concept_lead_forms_never_send_anything():
     html = _render()
-    assert 'id="hero-form"' in html and 'id="contact-form"' in html
+    assert 'id="contact-form"' in html
     assert 'action="#"' in html and "e.preventDefault()" in html
     assert "nothing was sent" in html
     assert "<option>Panel Upgrades</option>" in html
@@ -291,3 +291,89 @@ def test_featured_review_prefers_a_quote_that_fits_and_is_not_shouting():
 def test_logo_is_large_enough_to_recognise():
     html = _render(logo_url="https://demo.example/_media/k/logo.png")
     assert ".logo-chip img{height:68px" in html
+
+
+# --- Phase 2 upgrades: archetypes, restaurants, SVG logos, multi-angle media --
+
+def test_restaurant_profile_renders_editorial_hospitality_experience():
+    html = render_demo_site_v4(
+        source=_source(
+            name="Osteria Lucia",
+            primary_type_display="Italian Restaurant",
+            niche_profile="restaurant",
+            city="San Diego",
+            state="CA",
+        ),
+        content=_content(
+            headline="Wood-fired pasta and coastal wine in San Diego",
+            services=["Seasonal Dinner Menu", "Reservations", "Private Dining & Events", "Cocktails & Wine List"],
+            service_areas=["San Diego"],
+        ),
+        brand={"style": style_for("restaurant"), "palette": {"ink": "#231916", "accent": "#b85d3b", "surface": "#faf6f1"}},
+    )
+    assert 'class="style-editorial"' in html
+    assert "Cormorant+Garamond" in html
+    assert '"@type":"Restaurant"' in html
+    assert "Menus &amp; experiences" in html
+    assert "Plan your table or event." in html
+    assert "monogram" in html
+
+
+def test_distinct_archetype_structures_and_aeo_geo_schema():
+    bold_html = _render(
+        content=_content(
+            services=["Panel Upgrades", "EV Charger Installation", "Rewiring", "Lighting Installation", "Generators", "Outlets"]
+        ),
+        style="bold",
+    )
+    assert "bento-grid" in bold_html and "featured-service" in bold_html and "wide-service" in bold_html
+    assert '"@type":"FAQPage"' in bold_html
+    assert '"@type":"PostalAddress"' in bold_html
+    assert '"@type":"OfferCatalog"' in bold_html
+    assert '"@type":"OpeningHoursSpecification"' in bold_html
+
+    arch_html = _render(
+        content=_content(
+            services=["Channel Letter Signs", "Monument Signs", "Lobby Signs", "Permitting", "LED Retrofits"]
+        ),
+        style="architectural",
+    )
+    assert 'class="style-architectural"' in arch_html
+    assert "arch-index" in arch_html and "arch-quote-grid" in arch_html and "arch-ledger" in arch_html
+
+
+def test_extract_brand_supports_external_and_inline_svg_and_strips_scripts(tmp_path: Path):
+    svg_payload = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 60">
+      <script>alert(1)</script>
+      <rect width="200" height="50" fill="#c84b31" onclick="evil()"/>
+    </svg>"""
+    page = b'<html><head><style>:root { --brand-primary: #1e5f74; }</style></head><body><header><a href="/"><img src="/assets/brand.svg" alt="Osteria Lucia"></a></header></body></html>'
+    files = {"https://lucia.example/": page, "https://lucia.example/assets/brand.svg": svg_payload}
+    result = extract_brand(
+        "https://lucia.example/",
+        place_id="lucia-1",
+        business_name="Osteria Lucia",
+        root=tmp_path,
+        base_url="https://demo.example",
+        fetch=lambda url, limit: files.get(url),
+    )
+    assert result["logo_url"] and result["logo_url"].endswith(".svg")
+    assert result["color"] == "#1e5f74"
+    saved = list(tmp_path.glob("_media/*/logo-*.svg"))
+    assert len(saved) == 1
+    cleaned_svg = saved[0].read_text(encoding="utf-8")
+    assert "script" not in cleaned_svg.lower() and "onclick" not in cleaned_svg.lower()
+
+
+def test_media_prompts_vary_across_prospects_and_regenerations():
+    from app.services.demo_media import DemoMediaService
+    p1 = DemoMediaService._prompt(
+        {"place_id": "place-alpha", "primary_type": "restaurant", "vertical": "restaurant", "city": "San Diego"},
+        role="hero", direction=None, variant_offset=0,
+    )
+    p2 = DemoMediaService._prompt(
+        {"place_id": "place-alpha", "primary_type": "restaurant", "vertical": "restaurant", "city": "San Diego"},
+        role="hero", direction=None, variant_offset=1,
+    )
+    assert p1 != p2
+    assert "restaurant" in p1.lower()

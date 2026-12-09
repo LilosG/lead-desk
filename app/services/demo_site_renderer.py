@@ -23,6 +23,7 @@ PALETTES = {
 }
 # Used when the Google category has no palette of its own.
 PROFILE_PALETTES = {
+    "restaurant": {"ink": "#231916", "accent": "#b85d3b", "surface": "#faf6f1"},
     "medical_aesthetic": {"ink": "#2b2430", "accent": "#d9a5a0", "surface": "#faf6f4"},
     "dental": {"ink": "#10303f", "accent": "#4fb6c2", "surface": "#f1f8f9"},
     "real_estate": {"ink": "#14233a", "accent": "#c9a45c", "surface": "#f6f4ef"},

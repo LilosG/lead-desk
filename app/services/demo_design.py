@@ -11,27 +11,26 @@ import re
 
 HEX = re.compile(r"^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$")
 
-# Three looks. Each niche gets one automatically; the builder can override.
 STYLES: dict[str, dict[str, str]] = {
     "bold": {
         "label": "Bold",
-        "heading_font": "Archivo",
+        "heading_font": "Barlow Condensed",
         "body_font": "Inter",
-        "font_query": "family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600;700",
-        "heading_weight": "800",
-        "heading_tracking": "-0.035em",
-        "radius": "6px",
+        "font_query": "family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700",
+        "heading_weight": "700",
+        "heading_tracking": "-0.02em",
+        "radius": "4px",
         "radius_lg": "10px",
     },
     "clean": {
         "label": "Clean",
         "heading_font": "Plus Jakarta Sans",
         "body_font": "Inter",
-        "font_query": "family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700",
-        "heading_weight": "700",
+        "font_query": "family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700",
+        "heading_weight": "600",
         "heading_tracking": "-0.03em",
-        "radius": "12px",
-        "radius_lg": "20px",
+        "radius": "6px",
+        "radius_lg": "14px",
     },
     "soft": {
         "label": "Soft premium",
@@ -39,9 +38,29 @@ STYLES: dict[str, dict[str, str]] = {
         "body_font": "Inter",
         "font_query": "family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600",
         "heading_weight": "500",
+        "heading_tracking": "-0.022em",
+        "radius": "6px",
+        "radius_lg": "18px",
+    },
+    "editorial": {
+        "label": "Editorial hospitality",
+        "heading_font": "Cormorant Garamond",
+        "body_font": "Plus Jakarta Sans",
+        "font_query": "family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700",
+        "heading_weight": "600",
         "heading_tracking": "-0.02em",
-        "radius": "16px",
-        "radius_lg": "28px",
+        "radius": "4px",
+        "radius_lg": "12px",
+    },
+    "architectural": {
+        "label": "Architectural",
+        "heading_font": "Outfit",
+        "body_font": "Plus Jakarta Sans",
+        "font_query": "family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700",
+        "heading_weight": "700",
+        "heading_tracking": "-0.035em",
+        "radius": "4px",
+        "radius_lg": "8px",
     },
 }
 PROFILE_STYLE = {
@@ -53,6 +72,7 @@ PROFILE_STYLE = {
     "medical_aesthetic": "soft",
     "wellness_health": "soft",
     "real_estate": "soft",
+    "restaurant": "editorial",
 }
 
 
@@ -61,8 +81,6 @@ def style_for(profile: str | None, override: str | None = None) -> str:
         return str(override)
     return PROFILE_STYLE.get(profile or "", "clean")
 
-
-# --- colour -----------------------------------------------------------------
 
 def normalize_hex(value: str | None) -> str | None:
     if not value:
@@ -98,7 +116,6 @@ def contrast(a: str, b: str) -> float:
 
 
 def mix(a: str, b: str, amount: float) -> str:
-    """`amount` of b mixed into a."""
     ra, rb = _rgb(a), _rgb(b)
     return _hex(tuple(x + (y - x) * amount for x, y in zip(ra, rb)))  # type: ignore[arg-type]
 
@@ -117,7 +134,6 @@ def _until_contrast(color: str, against: str, target: float, toward: str) -> str
 
 
 def is_brand_usable(hex_color: str | None) -> bool:
-    """A colour worth building a palette on: not grey, not near white."""
     color = normalize_hex(hex_color)
     if not color:
         return False
@@ -126,11 +142,6 @@ def is_brand_usable(hex_color: str | None) -> bool:
 
 
 def palette_with_brand(base: dict[str, str], brand_color: str | None) -> dict[str, str]:
-    """Fold a prospect's brand colour into the niche palette.
-
-    A dark brand colour (navy, forest) becomes the ink; anything else becomes
-    the accent. The niche palette fills whatever the brand doesn't cover.
-    """
     palette = dict(base)
     color = normalize_hex(brand_color)
     if not color or not is_brand_usable(color):
@@ -145,37 +156,35 @@ def palette_with_brand(base: dict[str, str], brand_color: str | None) -> dict[st
 
 
 def design_tokens(palette: dict[str, str]) -> dict[str, str]:
-    """Every colour the page uses, contrast-checked."""
     ink = normalize_hex(palette.get("ink")) or "#16222b"
     accent = normalize_hex(palette.get("accent")) or "#c9984f"
     surface = normalize_hex(palette.get("surface")) or "#f5f4f1"
-    # Body text must be dark: a light "ink" would make the page unreadable.
     if contrast(ink, "#ffffff") < 7:
         ink = _until_contrast(ink, "#ffffff", 7, "#000000")
-    dark = mix(ink, "#000000", 0.35)
+    dark = mix(ink, "#000000", 0.38)
     on_accent = "#ffffff" if contrast(accent, "#ffffff") >= contrast(accent, "#111111") else "#111111"
-    # Accent used as text on white (links, numbers, icons) needs 4.5:1.
+    if contrast(accent, on_accent) < 3.0:
+        accent = _until_contrast(accent, on_accent, 3.1, "#000000" if on_accent == "#ffffff" else "#ffffff")
     accent_text = _until_contrast(accent, "#ffffff", 4.5, "#000000")
-    # Accent used as text on the dark sections needs 4.5:1 the other way.
     accent_on_dark = _until_contrast(accent, dark, 4.5, "#ffffff")
     return {
         "ink": ink,
+        "ink_soft": mix(ink, "#ffffff", 0.18),
         "accent": accent,
         "surface": surface,
+        "surface_alt": mix(surface, ink, 0.035),
         "dark": dark,
         "on_accent": on_accent,
         "accent_text": accent_text,
         "accent_on_dark": accent_on_dark,
-        "accent_soft": mix(accent, "#ffffff", 0.86),
+        "accent_soft": mix(accent, "#ffffff", 0.88),
         "muted": mix(ink, "#ffffff", 0.42),
-        "line": mix(ink, "#ffffff", 0.86),
+        "line": mix(ink, "#ffffff", 0.87),
+        "line_strong": mix(ink, "#ffffff", 0.76),
         "muted_on_dark": mix(dark, "#ffffff", 0.72),
         "line_on_dark": mix(dark, "#ffffff", 0.16),
     }
 
-
-# --- icons ------------------------------------------------------------------
-# Simple 24px line icons drawn for these pages, matched to a service by keyword.
 
 _ICON_PATHS: dict[str, str] = {
     "bolt": '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
@@ -188,11 +197,16 @@ _ICON_PATHS: dict[str, str] = {
     "fan": '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 3 2 2 4l-4 3M14 12c4 0 7 1 7 4 0 2-2 3-4 2l-3-4M12 14c0 4-1 7-4 7-2 0-3-2-2-4l4-3M10 12c-4 0-7-1-7-4 0-2 2-3 4-2l3 4"/>',
     "roof": '<path d="M2 12 12 3l10 9M5 10v11h14V10M10 21v-6h4v6"/>',
     "home": '<path d="M3 11 12 4l9 7v10H3zM9 21v-6h6v6"/>',
+    "building": '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10 21v-3h4v3"/>',
+    "sign": '<rect x="3" y="5" width="18" height="10" rx="2"/><path d="M7 10h10M7 2v3M17 2v3M12 15v7"/>',
     "leaf": '<path d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15zM5 19l8-8"/>',
     "tree": '<path d="M12 22v-6M12 2 5 12h4l-3 4h12l-3-4h4z"/>',
     "wrench": '<path d="M14.7 6.3a4 4 0 0 0 5 5L22 14l-8 8-2.3-2.3a4 4 0 0 0-5-5L2 10l8-8z"/>',
     "brush": '<path d="M18 2 9 11M7 13a3 3 0 0 0-3 3c0 2-2 3-2 3s5 1 7-1a3 3 0 0 0-2-5zM9 11l4 4"/>',
     "sparkle": '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
+    "utensils": '<path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 3c-2.5 0-4 2.5-4 6v4h4v8M17 3v18"/>',
+    "wine": '<path d="M8 3h8l-1 7a3 3 0 0 1-6 0zM12 13v7M8 20h8"/>',
+    "bag": '<path d="M6 7h12l1 13H5zM9 7V5a3 3 0 0 1 6 0v2"/>',
     "tooth": '<path d="M7 3c-3 0-4 3-3 6s1 5 2 9c.5 2 2 3 3 1l1-4c.4-1.5 3.6-1.5 4 0l1 4c1 2 2.5 1 3-1 1-4 1-6 2-9s0-6-3-6c-2 0-3 1-5 1S9 3 7 3z"/>',
     "spine": '<path d="M12 2v20M8 5h8M7 10h10M8 15h8M9 20h6"/>',
     "scale": '<path d="M12 3v18M5 21h14M6 7h12M6 7l-3 7a3 3 0 0 0 6 0zM18 7l-3 7a3 3 0 0 0 6 0z"/>',
@@ -208,6 +222,12 @@ _ICON_PATHS: dict[str, str] = {
     "star": '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
 }
 _ICON_RULES: list[tuple[str, str]] = [
+    (r"cocktail|wine|bar|drink|happy hour|beer", "wine"),
+    (r"takeout|pickup|delivery|online order|to-go|gift", "bag"),
+    (r"reserv|book a table", "calendar"),
+    (r"dinner|lunch|brunch|menu|cater|kitchen|chef|dining|banquet", "utensils"),
+    (r"sign|channel letter|monument|pylon|wayfinding", "sign"),
+    (r"tenant improvement|commercial building|rooftop", "building"),
     (r"ev\b|charger|charging", "plug"),
     (r"panel|breaker|electric|wiring|rewir|generator|outlet|surge", "bolt"),
     (r"light", "light"),
@@ -219,11 +239,11 @@ _ICON_RULES: list[tuple[str, str]] = [
     (r"tree|shrub", "tree"),
     (r"lawn|landscap|garden|yard|hardscap|paver", "leaf"),
     (r"paint|drywall|botox|filler|inject", "brush"),
-    (r"facial|peel|laser|skin|microneedl|spa|whiten|cosmetic|glow", "sparkle"),
+    (r"facial|peel|laser|skin|microneedl|spa|whiten|cosmetic|glow|private event", "sparkle"),
     (r"\bdent|teeth|tooth|implant|orthodont|invisalign|crown|exam", "tooth"),
     (r"chiro|spine|back pain|neck|posture|adjust|sports injur|auto injur", "spine"),
     (r"accident|injur|attorney|law|legal|claim|death|bite|slip", "scale"),
-    (r"buy|sell|home valu|listing|real estate|first-time|relocat|invest", "key"),
+    (r"buy|sell|home valu|listing|real estate|first-time|relocat|invest|luxury", "key"),
     (r"brake|oil|engine|tire|alignment|transmission|auto|vehicle|car\b", "car"),
     (r"tent|canop|bounce|table|chair|linen|event|party", "tent"),
     (r"inspect|diagnos|detect|assess", "search"),

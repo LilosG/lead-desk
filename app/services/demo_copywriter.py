@@ -17,7 +17,6 @@ import requests
 OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
 LIMITS = {"headline": 70, "subheadline": 200, "about": 480, "blurb": 140}
 
-# Claims a concept page can't verify about a real business.
 BANNED = re.compile(
     r"licen[cs]|insured|bonded|certif|accredit|guarantee|warrant|award|voted|#\s*1|number one|"
     r"\bbest\b|cheapest|lowest|afford|discount|free\b|\$|%|price|pricing|years?\b|since\s+(19|20)\d\d|"
@@ -27,12 +26,17 @@ BANNED = re.compile(
     re.I,
 )
 
-SYSTEM_PROMPT = """You are a senior conversion copywriter writing the homepage for a premium concept website
-of a real local business. The copy should read like a polished agency site, not a directory listing.
+SYSTEM_PROMPT = """You are an executive agency conversion copywriter writing the homepage for a bespoke concept website
+of a real local business. The copy must feel like a high-craft custom studio build, never a generic directory blurb.
 
-Voice: confident, specific, warm. Short sentences. Concrete words about the work and the outcome the
-customer wants (a safe panel, a charger that works, a smile they like). No filler, no clichés
-("look no further", "one-stop shop", "your needs", "top-notch", "second to none"), no exclamation marks.
+Voice & Calibration:
+- Adapt rhythm to the category:
+  * Trades & home service: crisp, grounded, outcome-focused (clean electrical panels, dry ceilings, comfortable rooms).
+  * Restaurants & hospitality: atmospheric, sensory, welcoming (evening tables, seasonal plates, cocktails, private dinners).
+  * Real estate & legal: composed, discerning, clear-eyed (local market clarity, steady representation).
+  * Dental, med spa & wellness: calm, modern, reassuring (unhurried visits, natural-looking results).
+- Short, punchy sentences. Concrete nouns. Zero fluff or clichés ("look no further", "one-stop shop", "your needs",
+  "top-notch", "second to none", "premier", "elevate"), and no exclamation marks.
 
 Facts: use ONLY the facts provided. Write in the third person about the business by name, never as the
 business ("we", "our", "us"). Never state or imply licences, insurance, certifications, years in business,
@@ -40,22 +44,23 @@ founding dates, family ownership, awards, rankings, "best", guarantees, warranti
 free offers, speed, response times, 24/7 or same-day availability, or customer counts. The only numbers
 allowed are the Google rating and review count given.
 
-Headlines: write 3 different options. Each one is a benefit-led line about the work and the place,
+Headlines: write 3 different options. Each one is a benefit-led line about the craft/experience and the place,
 4 to 9 words, at most 60 characters. Do NOT put the business name in a headline, and never write a label
 like "Name – City", "Category in City" or "City Category Services".
 Good patterns (adapt, don't copy):
   "Electrical work done right in Fresno homes"
   "Panel upgrades and EV chargers for Fresno homes"
   "Fresno's 4.8-star choice for home electrical"
+  "Wood-fired dinner and cocktails in Downtown Austin"
   "Calm, modern dental care in Austin"
-  "Skin treatments that look like you, only rested"
+  "Thoughtful buyer and seller representation in Scottsdale"
 
 Return JSON only, with exactly these keys:
 {"headlines": ["...", "...", "..."], "subheadline": "...", "about": "...",
  "service_blurbs": {"<service name exactly as given>": "..."}}
-subheadline: one or two sentences, at most 180 characters. Names the business, the main services and the area.
-about: two or three sentences, at most 420 characters. Draw on what the reviews actually praise.
-service_blurbs: one line per service, at most 120 characters: the problem it solves or what the customer gets."""
+subheadline: one or two crisp sentences, at most 180 characters. Names the business, core offerings and area.
+about: two or three specific sentences, at most 420 characters. Weave in concrete details praised in the reviews.
+service_blurbs: one sharp line per service, at most 120 characters: the real situation it solves or what the client experiences."""
 
 Post = Callable[..., Any]
 
@@ -91,12 +96,11 @@ def _payload(model: str, facts: dict[str, Any]) -> dict[str, Any]:
         ],
     }
     if model.startswith("openai/gpt-5"):
-        # Reasoning models spend completion tokens thinking; keep it minimal.
         payload["max_completion_tokens"] = 1200
         payload["reasoning"] = {"effort": "minimal", "exclude": True}
     else:
-        payload["max_tokens"] = 900
-        payload["temperature"] = 0.5
+        payload["max_tokens"] = 950
+        payload["temperature"] = 0.55
     return payload
 
 
@@ -128,7 +132,6 @@ _NAME_SUFFIXES = {"inc", "llc", "co", "corp", "corporation", "company", "ltd", "
 
 
 def _strong_headline(text: str, facts: dict[str, Any]) -> bool:
-    """Reject directory-style labels: the business name, "X – City", or too few words."""
     lowered = text.lower()
     words = re.findall(r"[a-z0-9']+", lowered)
     if len(words) < 4:
@@ -142,15 +145,12 @@ def _strong_headline(text: str, facts: dict[str, Any]) -> bool:
         t for t in re.findall(r"[a-z0-9']+", str(facts.get("name") or "").lower())
         if t not in _NAME_SUFFIXES and t not in places and t not in category and len(t) >= 3
     ]
-    # The business's own distinctive name word ("Ernco") doesn't belong in the headline.
     if name_tokens and name_tokens[0] in words:
         return False
     return True
 
 
 def checked_copy(data: dict[str, Any], facts: dict[str, Any]) -> dict[str, Any]:
-    """Only the fields that pass every check; anything else falls back to standard wording."""
-    # Numbers that are part of a real name ("Route 66 Electric") are fine too.
     named = " ".join([str(facts.get("name") or ""), str(facts.get("city") or ""),
                       *map(str, facts.get("areas") or []), *map(str, facts.get("services") or [])])
     allowed: set[str] = set(re.findall(r"\d+(?:[.,]\d+)?", named))

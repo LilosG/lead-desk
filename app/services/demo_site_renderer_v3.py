@@ -21,6 +21,9 @@ V3_TEMPLATE_OPTION = {
 # Copy that changes with the kind of business, so a dental office isn't told
 # about "homeowners" and "projects". Keyed by niche profile name.
 NICHE_COPY: dict[str, dict[str, str]] = {
+    "restaurant": {"audience": "guests", "unit": "experience", "engagement": "visit",
+                   "cta": "Plan your visit", "start": "Explore the menu & dining options",
+                   "details": "Share your party size, preferred evening or event details so the team can help plan your table."},
     "home_service": {"audience": "homeowners", "unit": "service", "engagement": "project",
                      "cta": "Request service", "start": "Choose the service you need",
                      "details": "Share the property location, scope, timing, and other details needed to confirm availability."},

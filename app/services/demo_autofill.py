@@ -17,6 +17,14 @@ MAX_AREAS = 8
 # Core offerings nearly every business in the niche provides. Keyed by sweep
 # vertical first, then by niche profile for custom niches.
 STARTER_SERVICES: dict[str, list[str]] = {
+    "restaurant": ["Seasonal Dinner Menu", "Reservations", "Private Dining & Events",
+                   "Cocktails & Wine List", "Online Ordering & Takeout", "Group Catering"],
+    "sign_company": ["Channel Letter Signs", "Monument & Pylon Signs", "Commercial Exterior Signage",
+                     "Interior & Lobby Signs", "Sign Permitting & Installation", "LED Sign Retrofits"],
+    "commercial_electrician": ["Commercial Electrical Installations", "Tenant Improvements", "Panel & Service Upgrades",
+                               "Commercial Lighting & Controls", "EV Charging Infrastructure", "Backup Generators"],
+    "commercial_hvac": ["Commercial HVAC Service", "Rooftop Package Units", "Preventive Maintenance",
+                        "System Replacements", "Building Controls & Zoning", "Indoor Air Quality"],
     "electrician": ["Panel Upgrades", "EV Charger Installation", "Lighting Installation",
                     "Electrical Repairs", "Rewiring", "Generator Installation"],
     "plumber": ["Drain Cleaning", "Water Heater Services", "Leak Detection",
@@ -35,6 +43,8 @@ STARTER_SERVICES: dict[str, list[str]] = {
                       "Linens", "Event Lighting", "Delivery & Setup"],
     "real_estate_agent": ["Buying a Home", "Selling a Home", "Home Valuations",
                           "First-Time Buyers", "Relocation", "Investment Properties"],
+    "real_estate_brokerage": ["Residential Listings", "Seller Representation", "Buyer Representation",
+                              "Market Valuations", "Luxury & Waterfront Homes", "Relocation Advisory"],
     "med_spa": ["Botox & Neurotoxins", "Dermal Fillers", "Laser Hair Removal",
                 "Facials", "Chemical Peels", "Microneedling"],
     "dentist": ["General Dentistry", "Cleanings & Exams", "Cosmetic Dentistry",
@@ -47,6 +57,7 @@ STARTER_SERVICES: dict[str, list[str]] = {
                     "AC Repair", "Tires & Alignment", "Scheduled Maintenance"],
 }
 PROFILE_STARTERS = {
+    "restaurant": "restaurant",
     "medical_aesthetic": "med_spa",
     "dental": "dentist",
     "real_estate": "real_estate_agent",
@@ -56,12 +67,10 @@ PROFILE_STARTERS = {
 }
 
 
-# Words that say what kind of job it is rather than what it's for, so they
-# don't count when checking whether a starter repeats a service already listed.
 _GENERIC_WORDS = {
     "repair", "installation", "install", "service", "services", "replacement", "care",
     "emergency", "residential", "commercial", "home", "general", "inspection",
-    "maintenance", "upgrade", "cleaning", "damage", "restoration",
+    "maintenance", "upgrade", "cleaning", "damage", "restoration", "menu", "list",
 }
 
 
@@ -89,7 +98,6 @@ def starter_services(vertical: str | None) -> list[str]:
     if key in STARTER_SERVICES:
         return list(STARTER_SERVICES[key])
     profile = vertical_config.vertical_profile(raw)
-    # Generic and home-service custom niches have no safe default list.
     starter_key = PROFILE_STARTERS.get(profile)
     return list(STARTER_SERVICES[starter_key]) if starter_key else []
 
@@ -98,8 +106,6 @@ def suggested_services(site_services: list[str], vertical: str | None) -> list[s
     """The business's own services, topped up with niche starters to six."""
     result = [s for s in site_services if s][:MAX_SERVICES]
     starters = starter_services(vertical)
-    # Words shared by several starters ("roof", "dentistry") name the niche, not
-    # a service, so they can't mark a starter as already covered.
     counts: dict[str, int] = {}
     for starter in starters:
         for word in _key_words(starter):

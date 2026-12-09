@@ -1,14 +1,16 @@
 """Pulls a prospect's logo and brand colour from their current website.
 
-Runs once, when a v4 demo is created, so the mockup reads as their own site
-redesigned. Every step is optional: any failure returns what was found so far
-and the page falls back to the niche palette and a text wordmark. The logo is
-copied to the demo host so a published demo never hotlinks their site.
+Supports raster logos (PNG/WebP/JPEG) as well as vector SVG logos (external
+`.svg` files and inline `<svg>` marks in the header, sanitized against scripts).
+Also inspects `<meta name="theme-color">` and root CSS custom properties
+(`--primary`, `--brand`, `--accent`) so sites without meta tags still pass
+their true brand colour into the design system.
 """
 from __future__ import annotations
 
 import hashlib
 import re
+import xml.etree.ElementTree as ET
 from io import BytesIO
 from pathlib import Path
 from typing import Any, Callable
@@ -18,11 +20,12 @@ import requests
 from bs4 import BeautifulSoup
 from PIL import Image, UnidentifiedImageError
 
-from app.services.demo_design import is_brand_usable, normalize_hex
+from app.services.demo_design import hls, is_brand_usable, normalize_hex
 
 USER_AGENT = "Mozilla/5.0 (compatible; LilosGrowthDemoBuilder/1.0)"
 PAGE_LIMIT = 2_000_000
 LOGO_LIMIT = 1_500_000
+SVG_LIMIT = 350_000
 TIMEOUT = 8
 LOGO_MAX_HEIGHT = 160
 LOGO_MIN_WIDTH = 60
@@ -50,54 +53,189 @@ def _fetch(url: str, limit: int) -> bytes | None:
         return None
 
 
-_BADGE_WORDS = ("bbb", "angi", "homeadvisor", "yelp", "google", "facebook", "houzz", "thumbtack",
-                "nextdoor", "porch", "badge", "award", "partner", "certified", "visa", "mastercard")
+_BADGE_WORDS = (
+    "bbb", "angi", "homeadvisor", "yelp", "google", "facebook", "instagram", "tiktok",
+    "youtube", "linkedin", "twitter", "houzz", "thumbtack", "nextdoor", "porch",
+    "badge", "award", "partner", "certified", "visa", "mastercard", "amex", "discover",
+    "opentable", "resy", "doordash", "ubereats", "grubhub", "toast",
+)
+_BRAND_HINTS = ("logo", "brand", "navbar-brand", "site-title", "custom-logo", "header-logo")
+_CSS_BRAND_VAR = re.compile(
+    r"--(?:[a-z0-9-]+-)?(?:primary|brand|accent|main|theme)(?:-(?:color|500|600))?\s*:\s*(#[0-9a-fA-F]{3,6})\b",
+    re.I,
+)
+_HEX_IN_SVG = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
 
 
 def _name_tokens(name: str | None) -> list[str]:
     return [t for t in re.findall(r"[a-z0-9]+", (name or "").lower()) if len(t) >= 4]
 
 
-def _logo_candidates(soup: BeautifulSoup, base_url: str, business_name: str | None = None) -> list[str]:
-    """Image URLs that look like the site's own logo, header ones first.
+def _is_home_link(tag: Any, base_url: str) -> bool:
+    anchor = tag.find_parent("a")
+    if not anchor:
+        return False
+    href = (anchor.get("href") or "").strip()
+    if href in {"/", "#", "./", "index.html", "index.php"}:
+        return True
+    if base_url and href.rstrip("/") == base_url.rstrip("/"):
+        return True
+    return False
 
-    Outside the header a logo only counts when it carries the business's name,
-    so review-site badges and partner logos in a footer are never picked.
-    """
+
+def _logo_candidates(soup: BeautifulSoup, base_url: str, business_name: str | None = None) -> list[str]:
+    """Image URLs that look like the site's own logo, header ones first."""
     tokens = _name_tokens(business_name)
     scored: list[tuple[int, str]] = []
     for img in soup.find_all("img"):
-        src = img.get("src") or img.get("data-src") or ""
+        src = img.get("src") or img.get("data-src") or img.get("data-lazy-src") or ""
         srcset = img.get("srcset") or ""
         if not src and srcset:
             src = srcset.split(",")[0].strip().split(" ")[0]
         if not src or src.startswith("data:"):
             continue
+        parent = img.parent
+        grand = parent.parent if parent else None
         attrs = " ".join(
             str(v) for v in (
                 src, img.get("alt"), img.get("id"), " ".join(img.get("class") or []),
-                img.parent.get("id") if img.parent else "",
-                " ".join(img.parent.get("class") or []) if img.parent else "",
+                parent.get("id") if parent else "",
+                " ".join(parent.get("class") or []) if parent else "",
+                grand.get("id") if grand else "",
+                " ".join(grand.get("class") or []) if grand else "",
             ) if v
         ).lower()
-        if "logo" not in attrs or any(word in attrs for word in _BADGE_WORDS):
+        if any(word in attrs for word in _BADGE_WORDS):
             continue
         in_header = img.find_parent(["header", "nav"]) is not None
-        if not in_header and not any(token in attrs for token in tokens):
+        in_footer = img.find_parent("footer") is not None
+        if in_footer and not in_header:
             continue
-        score = (0 if in_header else 1, 0 if "logo" in src.lower() else 1)
-        scored.append((score[0] * 2 + score[1], urljoin(base_url, src)))
+        has_hint = any(hint in attrs for hint in _BRAND_HINTS)
+        has_name = any(token in attrs for token in tokens)
+        home_linked = in_header and _is_home_link(img, base_url)
+        if not (has_hint or (in_header and (has_name or home_linked))):
+            continue
+        if not in_header and not (has_hint and has_name):
+            continue
+        rank = (
+            (0 if in_header else 4)
+            + (0 if "logo" in attrs else 1)
+            + (0 if "logo" in src.lower() else 1)
+        )
+        scored.append((rank, urljoin(base_url, src)))
     seen: list[str] = []
     for _, url in sorted(scored, key=lambda item: item[0]):
-        if url not in seen and not url.lower().split("?")[0].endswith(".svg"):
+        if url not in seen:
             seen.append(url)
-    return seen[:3]
+    return seen[:4]
+
+
+def _inline_svg_candidates(soup: BeautifulSoup, base_url: str, business_name: str | None = None) -> list[bytes]:
+    """Inline `<svg>` brand marks inside `<header>` or `<nav>`."""
+    tokens = _name_tokens(business_name)
+    found: list[bytes] = []
+    for container in soup.find_all(["header", "nav"]):
+        for svg in container.find_all("svg"):
+            parent = svg.parent
+            attrs = " ".join(
+                str(v) for v in (
+                    svg.get("id"), " ".join(svg.get("class") or []),
+                    svg.get("aria-label"),
+                    parent.get("id") if parent else "",
+                    " ".join(parent.get("class") or []) if parent else "",
+                    parent.get("aria-label") if parent else "",
+                ) if v
+            ).lower()
+            if any(word in attrs for word in _BADGE_WORDS):
+                continue
+            has_hint = any(hint in attrs for hint in _BRAND_HINTS)
+            has_name = any(token in attrs for token in tokens)
+            if has_hint or has_name or _is_home_link(svg, base_url):
+                raw = str(svg).encode("utf-8")
+                if 80 <= len(raw) <= SVG_LIMIT:
+                    found.append(raw)
+    return found[:2]
+
+
+_FORBIDDEN_SVG_TAGS = {"script", "foreignobject", "iframe", "object", "embed", "image", "use"}
+
+
+def _sanitize_svg(data: bytes) -> tuple[bytes, str | None, bool] | None:
+    """Validate & strip unsafe elements/attributes from an SVG logo.
+
+    Returns `(clean_svg_bytes, dominant_brand_hex, is_mostly_light)` or None.
+    """
+    if len(data) > SVG_LIMIT:
+        return None
+    try:
+        text = data.decode("utf-8", errors="ignore").strip()
+    except Exception:
+        return None
+    start = text.find("<svg")
+    if start == -1:
+        return None
+    text = text[start:]
+    try:
+        ET.register_namespace("", "http://www.w3.org/2000/svg")
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return None
+    local_root = root.tag.split("}")[-1].lower()
+    if local_root != "svg":
+        return None
+
+    # Reject tiny UI icons (e.g. 16x16 hamburger/search SVGs) when dimensions are explicit.
+    vb = (root.attrib.get("viewBox") or "").replace(",", " ").split()
+    if len(vb) == 4:
+        try:
+            vw, vh = float(vb[2]), float(vb[3])
+            if (vw <= 32 and vh <= 32) or vh <= 0 or vw / vh > 14:
+                return None
+        except ValueError:
+            pass
+
+    def clean_node(node: ET.Element) -> None:
+        for child in list(node):
+            tag_name = child.tag.split("}")[-1].lower()
+            if tag_name in _FORBIDDEN_SVG_TAGS:
+                node.remove(child)
+                continue
+            clean_node(child)
+        for attr in list(node.attrib):
+            attr_low = attr.split("}")[-1].lower()
+            val = str(node.attrib[attr]).strip().lower()
+            if attr_low.startswith("on") or "javascript:" in val or "data:text/html" in val:
+                del node.attrib[attr]
+            elif attr_low in {"href", "xlink:href"} and (val.startswith("http") or val.startswith("//")):
+                del node.attrib[attr]
+
+    clean_node(root)
+    if len(list(root.iter())) <= 1:
+        return None
+
+    serialized = ET.tostring(root, encoding="utf-8", xml_declaration=False)
+    hex_matches = [normalize_hex(m) for m in _HEX_IN_SVG.findall(serialized.decode("utf-8", errors="ignore"))]
+    colors = [c for c in hex_matches if c]
+    brand_color = next((c for c in colors if is_brand_usable(c)), None)
+    light_votes = [hls(c)[1] > 0.80 for c in colors]
+    mostly_light = bool(light_votes) and (sum(light_votes) / len(light_votes) >= 0.65)
+    return serialized, brand_color, mostly_light
 
 
 def _theme_color(soup: BeautifulSoup) -> str | None:
-    tag = soup.find("meta", attrs={"name": re.compile("^theme-color$", re.I)})
-    color = normalize_hex((tag.get("content") if tag else "") or "")
-    return color if is_brand_usable(color) else None
+    for meta_name in ("theme-color", "msapplication-TileColor"):
+        tag = soup.find("meta", attrs={"name": re.compile(f"^{meta_name}$", re.I)})
+        color = normalize_hex((tag.get("content") if tag else "") or "")
+        if is_brand_usable(color):
+            return color
+    for style_tag in soup.find_all("style")[:6]:
+        css_text = style_tag.string or style_tag.get_text() or ""
+        for match in _CSS_BRAND_VAR.finditer(css_text[:40_000]):
+            color = normalize_hex(match.group(1))
+            if is_brand_usable(color):
+                return color
+    return None
 
 
 def _logo_colors(image: Image.Image) -> tuple[str | None, bool]:
@@ -129,6 +267,15 @@ def _has_transparency(image: Image.Image) -> bool:
     return False
 
 
+def _save_brand_asset(root: Path, base_url: str, place_id: str, raw_bytes: bytes, ext: str) -> str:
+    key = hashlib.sha256(place_id.encode("utf-8")).hexdigest()[:16]
+    media_dir = root / "_media" / key
+    media_dir.mkdir(parents=True, exist_ok=True)
+    name = f"logo-{hashlib.sha256(raw_bytes).hexdigest()[:12]}.{ext}"
+    (media_dir / name).write_bytes(raw_bytes)
+    return f"{base_url.rstrip('/')}/_media/{key}/{name}"
+
+
 def extract_brand(
     website_url: str | None,
     *,
@@ -148,9 +295,20 @@ def extract_brand(
             return result
         soup = BeautifulSoup(html, "html.parser")
         result["color"] = _theme_color(soup)
+
         for logo_url in _logo_candidates(soup, website_url, business_name):
-            data = fetch(logo_url, LOGO_LIMIT)
+            is_svg_url = logo_url.lower().split("?")[0].endswith(".svg")
+            data = fetch(logo_url, SVG_LIMIT if is_svg_url else LOGO_LIMIT)
             if not data:
+                continue
+            if is_svg_url or data.lstrip()[:64].lower().startswith((b"<svg", b"<?xml")):
+                cleaned = _sanitize_svg(data)
+                if cleaned is not None:
+                    svg_bytes, color, light = cleaned
+                    result["logo_url"] = _save_brand_asset(root, base_url, place_id, svg_bytes, "svg")
+                    result["logo_on_dark"] = light
+                    result["color"] = result["color"] or color
+                    return result
                 continue
             try:
                 with Image.open(BytesIO(data)) as image:
@@ -166,18 +324,22 @@ def extract_brand(
                 logo = logo.resize(
                     (round(logo.width * LOGO_MAX_HEIGHT / logo.height), LOGO_MAX_HEIGHT), Image.LANCZOS,
                 )
-            key = hashlib.sha256(place_id.encode("utf-8")).hexdigest()[:16]
-            media_dir = root / "_media" / key
-            media_dir.mkdir(parents=True, exist_ok=True)
-            name = f"logo-{hashlib.sha256(data).hexdigest()[:12]}.png"
             out = BytesIO()
             logo.save(out, "PNG", optimize=True)
-            (media_dir / name).write_bytes(out.getvalue())
-            result["logo_url"] = f"{base_url.rstrip('/')}/_media/{key}/{name}"
-            # A light logo with a see-through background needs a dark backing.
+            result["logo_url"] = _save_brand_asset(root, base_url, place_id, out.getvalue(), "png")
             result["logo_on_dark"] = bool(light and transparent)
             result["color"] = result["color"] or color
-            break
+            return result
+
+        # Fallback: check inline <svg> brand marks inside <header> / <nav>
+        for inline_svg in _inline_svg_candidates(soup, website_url, business_name):
+            cleaned = _sanitize_svg(inline_svg)
+            if cleaned is not None:
+                svg_bytes, color, light = cleaned
+                result["logo_url"] = _save_brand_asset(root, base_url, place_id, svg_bytes, "svg")
+                result["logo_on_dark"] = light
+                result["color"] = result["color"] or color
+                return result
     except Exception:
         return result
     return result
