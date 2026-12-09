@@ -980,7 +980,7 @@ def render_demo_site_v4(*, source: dict[str, Any], content: dict[str, Any], bran
             f'</div></div>'
         )
     else:
-        concept_bar = f'{concept_bar}'
+        concept_bar = f'<div class="concept">Concept website prepared by Lilos Growth for demonstration purposes. Not affiliated with or endorsed by {name}.</div>'
         claim_modal = ""
 
     t = tokens
@@ -1136,7 +1136,7 @@ def render_demo_site_v4(*, source: dict[str, Any], content: dict[str, Any], bran
 <style>{css}</style>
 </head>
 <body class="style-{style}">
-<div class="concept">Concept website prepared by Lilos Growth for demonstration purposes. Not affiliated with or endorsed by {name}.</div>
+{concept_bar}
 {hero}
 {stats_strip}
 <main>
