@@ -23,7 +23,7 @@ _STYLE_DESCRIPTIONS = (
     ("clean", "50/50 solid brand-block split hero with edge-to-edge photography and clinical clarity. Suits dental, legal and offices."),
     ("soft", "Full-bleed warm-mist editorial photo hero with classic Fraunces serif display type. Suits chiropractors, med spas, wellness and real estate."),
     ("editorial", "Magazine hospitality masthead with centered serif display type, 2-column hairline menu index and centered pull-quote. Built for restaurants."),
-    ("architectural", "High-contrast solid color-band top hero over edge-to-edge widescreen photo, hairline metric ledger and sticky-left capabilities index."),
+    ("architectural", "Swiss architectural split hero on crisp white canvas with hairline grid framing, metric ledger and sticky-left capabilities index."),
 )
 V4_TEMPLATE_OPTIONS = [
     {
@@ -130,9 +130,15 @@ def hours_summary(rows: list[tuple[str, str]]) -> str | None:
 
 def _hero_hours_line(rows: list[tuple[str, str]], open_line: str | None) -> str | None:
     if rows:
+        if len(rows) == 1 and "24 hours" in rows[0][1].lower():
+            return "Open 24 hours · 7 days a week"
         first_open = next(((d, v) for d, v in rows if v.lower() != "closed"), None)
         if first_open:
-            return f"Opening hours {first_open[0]} {first_open[1]}"
+            day_lbl, val = first_open
+            if "24 hours" in val.lower():
+                return f"Open 24 hours ({day_lbl})"
+            val_clean = re.sub(r"^open\s+", "", val, flags=re.I)
+            return f"Hours {day_lbl} {val_clean}"
     return open_line
 
 
@@ -523,23 +529,27 @@ def render_demo_site_v4(*, source: dict[str, Any], content: dict[str, Any], bran
         )
         stats_strip = '<div class="stats-spacer"></div>'
     elif style == "architectural":
-        # High-Contrast Color-Band Top + Edge-to-Edge Widescreen Photo Bottom (Junk Removal / Commercial archetype)
-        bottom_media = (
-            f'<div class="band-hero-photo"><img src="{hero_image}" alt="{name}, {category_lower}" loading="eager" /></div>'
+        # Swiss Architectural Split: crisp white hairline grid left + full-bleed architectural frame right + bottom metric ledger
+        right_arch_media = (
+            f'<div class="arch-split-media"><img src="{hero_image}" alt="{name}, {category_lower}" loading="eager" /></div>'
             if hero_image else
-            f'<div class="band-hero-photo band-hero-fallback"><span>{_safe(category_raw)} · {location or city}</span></div>'
+            f'<div class="arch-split-media arch-split-monolith">'
+            f'<div class="arch-mono-meta"><span>01 / {_safe(services[0])}</span>{icon_svg(icon_name(services[0]), size=28)}</div>'
+            f'<div class="arch-mono-title"><strong>{name}</strong><span>{location or city}</span></div></div>'
         )
         ledger = (
             f'<div class="arch-ledger"><div class="wrap arch-ledger-grid" style="--n:{len(stats)}">{stats_markup}</div></div>'
             if len(stats) >= 2 else '<div class="stats-spacer"></div>'
         )
         hero = (
-            f'{header}<section class="hero hero-color-band" id="top">'
-            f'<div class="band-hero-top"><div class="wrap band-hero-grid">'
-            f'<div class="band-hero-left">{eyebrow_simple}<h1>{headline}</h1></div>'
-            f'<div class="band-hero-right"><p class="lead">{subheadline}</p>'
-            f'<div class="band-hero-cta"><a class="btn btn-dark btn-lg" href="#contact">{cta_label}</a>{hours_dot}</div>'
-            f'</div></div></div>{bottom_media}{ledger}</section>'
+            f'{header}<section class="hero hero-arch-swiss" id="top">'
+            f'<div class="arch-swiss-main">'
+            f'<div class="arch-swiss-copy"><div class="kicker" style="margin-bottom:18px">{_safe(category_raw)} · {city}</div>'
+            f'<h1>{headline}</h1><p class="lead">{subheadline}</p>'
+            f'<div class="hero-action-row"><a class="btn btn-dark btn-lg" href="#contact">{cta_label}</a>'
+            f'<a class="btn btn-outline btn-lg" href="#services">View capabilities</a></div>'
+            f'{f"<div class=arch-hours>{hours_dot}</div>" if hours_dot else ""}'
+            f'</div>{right_arch_media}</div>{ledger}</section>'
         )
         stats_strip = ""
     else:
@@ -970,15 +980,19 @@ def render_demo_site_v4(*, source: dict[str, Any], content: dict[str, Any], bran
 .hero-warm-mist h1{{font-size:clamp(46px,5.8vw,74px);line-height:1.05;margin:0 0 22px;max-width:13ch}}
 .hero-warm-mist .lead{{color:var(--muted)}}
 
-/* --- HERO 4: ARCHITECTURAL — COLOR-BAND TOP + EDGE-TO-EDGE PHOTO BOTTOM --- */
-.band-hero-top{{background:var(--accent);color:var(--on-accent);padding:72px 0 64px}}
-.band-hero-grid{{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:end}}
-.band-hero-left h1{{font-size:clamp(50px,6.4vw,84px);line-height:.98;letter-spacing:-.035em;margin:0;max-width:12ch}}
-.band-hero-right .lead{{color:inherit;opacity:.88;margin-bottom:24px}}
-.band-hero-cta{{display:flex;flex-direction:column;align-items:flex-start;gap:14px}}
-.band-hero-photo{{width:100%;height:clamp(340px,46vw,540px);overflow:hidden;background:var(--dark)}}
-.band-hero-photo img{{width:100%;height:100%;object-fit:cover}}
-.band-hero-fallback{{display:grid;place-items:center;color:var(--muted-dark);font-size:14px;letter-spacing:.12em;text-transform:uppercase}}
+/* --- HERO 4: ARCHITECTURAL — SWISS HAIRLINE SPLIT + FULL-BLEED MEDIA --- */
+.btn-outline{{border:1px solid var(--line-strong);color:var(--ink);background:#fff}}.btn-outline:hover{{border-color:var(--ink)}}
+.hero-arch-swiss{{background:#fff}}
+.arch-swiss-main{{display:grid;grid-template-columns:1.06fr .94fr;min-height:620px}}
+.arch-swiss-copy{{display:flex;flex-direction:column;justify-content:center;padding:80px 64px 80px max(24px,calc((100vw - 1220px)/2 + 24px));border-right:1px solid var(--line)}}
+.arch-swiss-copy h1{{font-size:clamp(42px,4.9vw,66px);line-height:1.03;letter-spacing:-.035em;margin:0 0 22px;max-width:13.5ch}}
+.arch-swiss-copy .lead{{color:var(--muted);max-width:46ch}}
+.arch-hours{{margin-top:26px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted)}}
+.arch-split-media{{position:relative;overflow:hidden;min-height:480px;background:var(--dark)}}
+.arch-split-media img{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}}
+.arch-split-monolith{{display:flex;flex-direction:column;justify-content:space-between;padding:48px;background:linear-gradient(155deg,var(--ink),var(--dark));color:#fff}}
+.arch-mono-meta{{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-dark)}}
+.arch-mono-title strong{{display:block;font-family:var(--hf);font-size:34px;line-height:1.1;margin-bottom:6px}}.arch-mono-title span{{color:var(--muted-dark);font-size:14px}}
 
 /* --- HERO 5: EDITORIAL HOSPITALITY MASTHEAD --- */
 .style-editorial .site-header{{background:color-mix(in srgb,var(--surface) 94%,transparent)}}
@@ -1046,7 +1060,7 @@ def render_demo_site_v4(*, source: dict[str, Any], content: dict[str, Any], bran
 .areas-layout{{display:grid;gap:24px}}.areas-layout.with-map{{grid-template-columns:1fr 1.15fr;align-items:stretch}}.areas-layout.with-map .map{{aspect-ratio:auto;min-height:100%}}.area-grid{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}.areas-layout:not(.with-map) .area-grid{{grid-template-columns:repeat(3,minmax(0,1fr))}}.area-card{{background:#fff;border:1px solid var(--line);border-radius:var(--rl);padding:24px;display:flex;flex-direction:column;gap:10px}}.area-top{{display:flex;gap:10px;align-items:center}}.area-top svg{{color:var(--accent-text);flex:none}}.area-card h3{{font-size:18px;line-height:1.22}}.area-card p{{margin:0;color:var(--muted);font-size:14px;flex:1}}.area-more{{margin:24px 0 0;color:var(--muted)}}.cta .hours-card{{margin-top:28px;max-width:450px}}
 .site-footer{{background:var(--dark);color:var(--muted-dark);padding:76px 0 32px;font-size:14px}}.foot{{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:48px}}.foot-name{{display:block;color:#fff;font-family:var(--hf);font-size:23px;font-weight:var(--hw)}}.foot p{{margin:8px 0 0}}.foot-phone{{display:inline-block;margin-top:16px;color:#fff;font-size:20px;font-weight:700}}.site-footer h4{{margin:0 0 14px;color:#fff;font-size:12px;letter-spacing:.14em;text-transform:uppercase}}.site-footer ul{{list-style:none;margin:0;padding:0;display:grid;gap:8px}}.foot-base{{display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-top:48px;padding-top:24px;border-top:1px solid var(--line-dark);font-size:12px}}
 .mobile-call{{display:none;position:fixed;z-index:40;left:12px;right:12px;bottom:12px;background:var(--accent);color:var(--on-accent);padding:15px;border-radius:var(--r);text-align:center;font-weight:700;box-shadow:0 18px 40px rgba(0,0,0,.32)}}
-@media(max-width:1020px){{.nav-links{{display:none}}.nav-phone{{margin-left:auto}}.hero-color-split,.band-hero-grid,.arch-index,.split,.cta-grid,.faq-split,.rating-band{{grid-template-columns:1fr;gap:40px}}.split-block-copy{{padding:56px 24px}}.split-block-media{{min-height:360px}}.arch-index-left{{position:static}}.ed-menu-grid,.ed-notes-grid,.arch-quote-grid{{grid-template-columns:1fr}}.reviews{{grid-template-columns:1fr}}.grid{{grid-template-columns:repeat(2,minmax(0,1fr))}}.bento-grid .featured-service{{grid-column:span 2}}.steps{{grid-template-columns:1fr}}.areas-layout.with-map{{grid-template-columns:1fr}}.areas-layout.with-map .map{{aspect-ratio:4/3}}.areas-layout:not(.with-map) .area-grid{{grid-template-columns:repeat(2,minmax(0,1fr))}}}}
+@media(max-width:1020px){{.nav-links{{display:none}}.nav-phone{{margin-left:auto}}.hero-color-split,.arch-swiss-main,.arch-index,.split,.cta-grid,.faq-split,.rating-band{{grid-template-columns:1fr;gap:40px}}.split-block-copy,.arch-swiss-copy{{padding:56px 24px;border-right:0}}.split-block-media{{min-height:360px}}.arch-index-left{{position:static}}.ed-menu-grid,.ed-notes-grid,.arch-quote-grid{{grid-template-columns:1fr}}.reviews{{grid-template-columns:1fr}}.grid{{grid-template-columns:repeat(2,minmax(0,1fr))}}.bento-grid .featured-service{{grid-column:span 2}}.steps{{grid-template-columns:1fr}}.areas-layout.with-map{{grid-template-columns:1fr}}.areas-layout.with-map .map{{aspect-ratio:4/3}}.areas-layout:not(.with-map) .area-grid{{grid-template-columns:repeat(2,minmax(0,1fr))}}}}
 @media(max-width:680px){{.wrap{{width:calc(100% - 32px)}}.wordmark{{font-size:16px;max-width:210px}}.monogram{{width:30px;height:30px;font-size:11px}}.logo-chip img{{height:52px;max-width:190px}}.hero-light-wash.has-photo:after,.hero-warm-mist.has-photo:after{{background:linear-gradient(180deg,rgba(247,247,245,.94) 0%,rgba(247,247,245,.85) 60%,rgba(247,247,245,.5) 100%)}}.wash-inner{{padding:64px 0}}.lead{{font-size:16.5px}}.btn-lg{{width:100%}}.arch-ledger-grid{{grid-template-columns:1fr 1fr}}.stat{{padding:18px}}.section{{padding:72px 0}}.head{{display:block}}.head p{{margin-top:14px}}.grid{{grid-template-columns:1fr}}.bento-grid .featured-service,.bento-grid .wide-service{{grid-column:span 1}}.bento-grid .wide-service{{display:flex;padding:26px}}.featured{{padding:30px}}.score.big strong{{font-size:80px}}.foot{{grid-template-columns:1fr 1fr}}.foot>div:first-child{{grid-column:1/-1}}.mobile-call{{display:block}}.site-footer{{padding-bottom:100px}}.ed-banner{{aspect-ratio:16/10}}.about-panel{{display:none}}.form-row{{grid-template-columns:1fr}}.area-grid,.areas-layout:not(.with-map) .area-grid{{grid-template-columns:1fr}}.lead-form{{padding:22px}}}}
 """
 
