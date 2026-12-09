@@ -7,6 +7,7 @@ states licences, years in business, guarantees, prices or response times.
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import date
 from html import escape
@@ -928,6 +929,60 @@ def render_demo_site_v4(*, source: dict[str, Any], content: dict[str, Any], bran
             services_section, about_section, reviews_section, process_section, areas_section, faq_section, contact_section
         ] if s)
 
+    launch_url = _safe(os.getenv("DEMO_CLAIM_LAUNCH_URL", "").strip())
+    growth_url = _safe(os.getenv("DEMO_CLAIM_GROWTH_URL", "").strip())
+    has_claim = bool(launch_url or growth_url)
+
+    if has_claim:
+        concept_bar = (
+            f'<div class="concept concept-claim">'
+            f'<span>Concept website prepared for {name} by Lilos Growth — launch on your domain for $99/mo.</span>'
+            f'<button type="button" class="claim-trigger" id="open-claim-modal">Claim &amp; Launch →</button>'
+            f'</div>'
+        )
+        launch_card = (
+            f'<div class="claim-tier">'
+            f'<div class="claim-tier-top"><span class="claim-badge">Setup included</span><h3>Launch</h3>'
+            f'<div class="claim-price"><strong>$99</strong><span>/mo</span></div>'
+            f'<p class="claim-desc">First 30 days &amp; full setup covered. Live on your domain in days.</p></div>'
+            f'<ul class="claim-list">'
+            f'<li>Connected to your custom domain</li>'
+            f'<li>Fast hosting, SSL &amp; mobile optimization</li>'
+            f'<li>Lead form routed straight to your inbox</li>'
+            f'<li>Basic text &amp; photo updates included</li>'
+            f'</ul>'
+            f'<a class="btn btn-dark claim-btn" href="{launch_url}" target="_blank" rel="noopener">Start Launch — $99/mo →</a>'
+            f'</div>'
+        ) if launch_url else ""
+        growth_card = (
+            f'<div class="claim-tier claim-tier-featured">'
+            f'<div class="claim-tier-top"><span class="claim-badge claim-badge-accent">Best for local SEO</span><h3>Growth</h3>'
+            f'<div class="claim-price"><strong>$199</strong><span>/mo</span></div>'
+            f'<p class="claim-desc">Everything in Launch plus ongoing local search &amp; map pack growth.</p></div>'
+            f'<ul class="claim-list">'
+            f'<li>Everything in the Launch plan</li>'
+            f'<li>Local SEO service &amp; city page expansion</li>'
+            f'<li>Google Business Profile optimization</li>'
+            f'<li>Priority updates &amp; ongoing support</li>'
+            f'</ul>'
+            f'<a class="btn btn-accent claim-btn" href="{growth_url}" target="_blank" rel="noopener">Start Growth — $199/mo →</a>'
+            f'</div>'
+        ) if growth_url else ""
+        claim_modal = (
+            f'<div class="claim-backdrop" id="claim-modal" hidden>'
+            f'<div class="claim-dialog" role="dialog" aria-modal="true" aria-labelledby="claim-title">'
+            f'<button type="button" class="claim-close" id="close-claim-modal" aria-label="Close">×</button>'
+            f'<div class="claim-head"><div class="kicker">Website as a Service</div>'
+            f'<h2 id="claim-title">Launch {name} on your domain.</h2>'
+            f'<p>No large upfront dev fee. Pick a plan below to claim this site and go live.</p></div>'
+            f'<div class="claim-grid">{launch_card}{growth_card}</div>'
+            f'<p class="claim-foot">Secure checkout via Square · Cancel anytime · Concept prepared by Lilos Growth.</p>'
+            f'</div></div>'
+        )
+    else:
+        concept_bar = f'{concept_bar}'
+        claim_modal = ""
+
     t = tokens
     heading_fallback = 'Georgia,"Times New Roman",serif' if style in {"soft", "editorial"} else 'ui-sans-serif,system-ui,sans-serif'
     css = f"""
@@ -1060,6 +1115,7 @@ def render_demo_site_v4(*, source: dict[str, Any], content: dict[str, Any], bran
 .areas-layout{{display:grid;gap:24px}}.areas-layout.with-map{{grid-template-columns:1fr 1.15fr;align-items:stretch}}.areas-layout.with-map .map{{aspect-ratio:auto;min-height:100%}}.area-grid{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}.areas-layout:not(.with-map) .area-grid{{grid-template-columns:repeat(3,minmax(0,1fr))}}.area-card{{background:#fff;border:1px solid var(--line);border-radius:var(--rl);padding:24px;display:flex;flex-direction:column;gap:10px}}.area-top{{display:flex;gap:10px;align-items:center}}.area-top svg{{color:var(--accent-text);flex:none}}.area-card h3{{font-size:18px;line-height:1.22}}.area-card p{{margin:0;color:var(--muted);font-size:14px;flex:1}}.area-more{{margin:24px 0 0;color:var(--muted)}}.cta .hours-card{{margin-top:28px;max-width:450px}}
 .site-footer{{background:var(--dark);color:var(--muted-dark);padding:76px 0 32px;font-size:14px}}.foot{{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:48px}}.foot-name{{display:block;color:#fff;font-family:var(--hf);font-size:23px;font-weight:var(--hw)}}.foot p{{margin:8px 0 0}}.foot-phone{{display:inline-block;margin-top:16px;color:#fff;font-size:20px;font-weight:700}}.site-footer h4{{margin:0 0 14px;color:#fff;font-size:12px;letter-spacing:.14em;text-transform:uppercase}}.site-footer ul{{list-style:none;margin:0;padding:0;display:grid;gap:8px}}.foot-base{{display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-top:48px;padding-top:24px;border-top:1px solid var(--line-dark);font-size:12px}}
 .mobile-call{{display:none;position:fixed;z-index:40;left:12px;right:12px;bottom:12px;background:var(--accent);color:var(--on-accent);padding:15px;border-radius:var(--r);text-align:center;font-weight:700;box-shadow:0 18px 40px rgba(0,0,0,.32)}}
+.concept-claim{{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:10px 16px}}.claim-trigger{{background:#fff;color:#0a0e12;border:0;border-radius:4px;padding:6px 13px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:opacity .15s ease}}.claim-trigger:hover{{opacity:.88}}.claim-backdrop{{position:fixed;inset:0;z-index:100;background:rgba(10,14,18,.72);backdrop-filter:blur(6px);display:grid;place-items:center;padding:20px}}.claim-backdrop[hidden]{{display:none}}.claim-dialog{{position:relative;width:min(780px,100%);max-height:92vh;overflow-y:auto;background:#fff;color:var(--ink);border-radius:14px;padding:36px;box-shadow:0 40px 90px -20px rgba(0,0,0,.55)}}.claim-close{{position:absolute;top:16px;right:18px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:22px;line-height:1;cursor:pointer;display:grid;place-items:center}}.claim-head h2{{font-size:clamp(26px,3.2vw,36px);margin:8px 0 8px;max-width:none}}.claim-head p{{margin:0;color:var(--muted);font-size:15px}}.claim-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:26px}}.claim-tier{{border:1px solid var(--line-strong);border-radius:10px;padding:24px;display:flex;flex-direction:column;background:var(--surface)}}.claim-tier-featured{{background:#fff;border-color:var(--ink);box-shadow:0 16px 36px -22px rgba(0,0,0,.22)}}.claim-badge{{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}}.claim-badge-accent{{color:var(--accent-text)}}.claim-tier h3{{font-size:22px;margin:0 0 8px}}.claim-price{{display:flex;align-items:baseline;gap:4px;margin-bottom:8px}}.claim-price strong{{font-family:var(--hf);font-size:38px;line-height:1}}.claim-price span{{color:var(--muted);font-size:14px}}.claim-desc{{margin:0 0 18px;color:var(--muted);font-size:13.5px;line-height:1.5}}.claim-list{{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:9px;font-size:14px;flex:1}}.claim-list li:before{{content:'✓ ';color:var(--accent-text);font-weight:700}}.claim-btn{{width:100%;text-align:center}}.claim-foot{{margin:20px 0 0;text-align:center;font-size:12px;color:var(--muted)}}
 @media(max-width:1020px){{.nav-links{{display:none}}.nav-phone{{margin-left:auto}}.hero-color-split,.arch-swiss-main,.arch-index,.split,.cta-grid,.faq-split,.rating-band{{grid-template-columns:1fr;gap:40px}}.split-block-copy,.arch-swiss-copy{{padding:56px 24px;border-right:0}}.split-block-media{{min-height:360px}}.arch-index-left{{position:static}}.ed-menu-grid,.ed-notes-grid,.arch-quote-grid{{grid-template-columns:1fr}}.reviews{{grid-template-columns:1fr}}.grid{{grid-template-columns:repeat(2,minmax(0,1fr))}}.bento-grid .featured-service{{grid-column:span 2}}.steps{{grid-template-columns:1fr}}.areas-layout.with-map{{grid-template-columns:1fr}}.areas-layout.with-map .map{{aspect-ratio:4/3}}.areas-layout:not(.with-map) .area-grid{{grid-template-columns:repeat(2,minmax(0,1fr))}}}}
 @media(max-width:680px){{.wrap{{width:calc(100% - 32px)}}.wordmark{{font-size:16px;max-width:210px}}.monogram{{width:30px;height:30px;font-size:11px}}.logo-chip img{{height:52px;max-width:190px}}.hero-light-wash.has-photo:after,.hero-warm-mist.has-photo:after{{background:linear-gradient(180deg,rgba(247,247,245,.94) 0%,rgba(247,247,245,.85) 60%,rgba(247,247,245,.5) 100%)}}.wash-inner{{padding:64px 0}}.lead{{font-size:16.5px}}.btn-lg{{width:100%}}.arch-ledger-grid{{grid-template-columns:1fr 1fr}}.stat{{padding:18px}}.section{{padding:72px 0}}.head{{display:block}}.head p{{margin-top:14px}}.grid{{grid-template-columns:1fr}}.bento-grid .featured-service,.bento-grid .wide-service{{grid-column:span 1}}.bento-grid .wide-service{{display:flex;padding:26px}}.featured{{padding:30px}}.score.big strong{{font-size:80px}}.foot{{grid-template-columns:1fr 1fr}}.foot>div:first-child{{grid-column:1/-1}}.mobile-call{{display:block}}.site-footer{{padding-bottom:100px}}.ed-banner{{aspect-ratio:16/10}}.about-panel{{display:none}}.form-row{{grid-template-columns:1fr}}.area-grid,.areas-layout:not(.with-map) .area-grid{{grid-template-columns:1fr}}.lead-form{{padding:22px}}}}
 """
@@ -1089,5 +1145,7 @@ def render_demo_site_v4(*, source: dict[str, Any], content: dict[str, Any], bran
 {footer}
 {mobile_call}
 <script>document.querySelectorAll("form.lead-form").forEach(function(f){{f.addEventListener("submit",function(e){{e.preventDefault();f.querySelector(".form-note").hidden=false;f.querySelector("button").disabled=true;}});}});</script>
+{claim_modal}
+<script>(function(){{var o=document.getElementById("open-claim-modal"),m=document.getElementById("claim-modal"),c=document.getElementById("close-claim-modal");if(!o||!m)return;o.addEventListener("click",function(){{m.hidden=false;}});if(c)c.addEventListener("click",function(){{m.hidden=true;}});m.addEventListener("click",function(e){{if(e.target===m)m.hidden=true;}});document.addEventListener("keydown",function(e){{if(e.key==="Escape")m.hidden=true;}});}})();</script>
 </body>
 </html>'''
