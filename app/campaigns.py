@@ -13,6 +13,7 @@ MY_ELECTRICAL_PERMIT = "my_electrical_permit"
 BEFORE_THEY_SELL = "before_they_sell"
 COMMERCIAL_ELECTRIC_PERMITS = "commercial_electric_permits"
 RESTAURANT_WEBSITES = "restaurant_websites"
+WEBSITE_PREVIEW = "website_preview"
 PERMIT_CAMPAIGNS = (EV_PERMITS, MY_ELECTRICAL_PERMIT, COMMERCIAL_ELECTRIC_PERMITS)
 DEFAULT_CAMPAIGN = SEO_WEBSITES
 # One business shouldn't hear two different pitches within this many days.
@@ -71,6 +72,10 @@ CAMPAIGNS = {
     RESTAURANT_WEBSITES: Campaign(
         RESTAURANT_WEBSITES, "restaurant_website_offer", "Email + Gmail draft", False,
         min_candidate_reviews=100, sender_brand="Lilos Growth",
+    ),
+    WEBSITE_PREVIEW: Campaign(
+        WEBSITE_PREVIEW, "website_preview_offer", "Live preview + email + Gmail draft", False,
+        min_candidate_reviews=15, sender_brand="Lilos Growth",
     ),
 }
 

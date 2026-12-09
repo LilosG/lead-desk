@@ -5,7 +5,7 @@ import hashlib
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from app.campaigns import BEFORE_THEY_SELL, COMMERCIAL_ELECTRIC_PERMITS, EV_PERMITS, MY_ELECTRICAL_PERMIT, RESTAURANT_WEBSITES, SEO_WEBSITES
+from app.campaigns import BEFORE_THEY_SELL, COMMERCIAL_ELECTRIC_PERMITS, EV_PERMITS, MY_ELECTRICAL_PERMIT, RESTAURANT_WEBSITES, SEO_WEBSITES, WEBSITE_PREVIEW
 
 ROTATE = "rotate"
 BEST = "best"
@@ -48,6 +48,11 @@ ANGLES: dict[str, tuple[Angle, ...]] = {
         Angle("monday_list", "Precision farming", "Contrasts blind door-knocking, cold lists, or manual GIS work with a targeted Monday briefing and 1-page dossiers. No link."),
         Angle("not_leads", "Private territory", "Contrasts recycled shared portals and raw exports with a private territory feed, readable rules, and exclusivity. No link."),
     ),
+    WEBSITE_PREVIEW: (
+        Angle("built_for_you", "Built for you", "Leads with their Google reviews + live preview.lilosgrowth.com link + 48hr domain launch."),
+        Angle("local_calls", "Capture local calls", "Connects Google review traffic to mobile conversion + live preview link + top-bar claim."),
+        Angle("direct_waas", "Direct $99/mo WaaS", "Contrasts $3k+ upfront agency fees with $99/mo all-in subscription + live preview link."),
+    ),
     SEO_WEBSITES: (
         Angle("chatgpt_pick", "ChatGPT pick", "Names competitors ChatGPT recommends in their city and offers the exact prompt and breakdown. No link."),
         Angle("competitor_gap", "Competitor gap", "Shows why the #1 local competitor is capturing Google and AI search calls and offers a side-by-side. No link."),
@@ -65,6 +70,7 @@ RETIRED_LABELS: dict[str, dict[str, str]] = {
     COMMERCIAL_ELECTRIC_PERMITS: {},
     BEFORE_THEY_SELL: {},
     RESTAURANT_WEBSITES: {},
+    WEBSITE_PREVIEW: {},
     SEO_WEBSITES: {
         "audit_attached": "Audit attached", "leader_vs_you": "Leader vs you",
         "ai_search": "AI / ChatGPT search", "competitor": "Competitor gap", "local_gap": "Local gap",
@@ -78,6 +84,7 @@ ROTATION = {
     COMMERCIAL_ELECTRIC_PERMITS: ("cad_drafter", "local_ahj", "scope_fit", "rollout_speed"),
     BEFORE_THEY_SELL: ("before_listing", "signal_question", "monday_list", "not_leads"),
     RESTAURANT_WEBSITES: ("platform_decouple", "event_leads", "gbp_visibility", "short_proof"),
+    WEBSITE_PREVIEW: ("built_for_you", "local_calls", "direct_waas"),
     SEO_WEBSITES: ("chatgpt_pick", "competitor_gap", "website_draft"),
 }
 

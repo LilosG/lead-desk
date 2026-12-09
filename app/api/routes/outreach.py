@@ -55,6 +55,49 @@ def build_default_audit(place_id: str) -> None:
         raise OutreachBlocked(f"couldn't build an audit for this lead: {detail}")
 
 
+
+
+def build_and_publish_demo(place_id: str) -> str:
+    from pathlib import Path
+    from app.api.routes.demo_sites import get_service as get_demo_service
+    from app.services.demo_sites import DemoSiteError
+
+    settings = get_settings()
+    svc = get_demo_service()
+    existing = svc.list_for_prospect(place_id)
+    for item in existing:
+        if item.get("status") == "published" and item.get("public_url"):
+            return item["public_url"]
+    for item in existing:
+        if item.get("status") == "ready_for_review":
+            published = svc.publish_demo(
+                str(item["id"]),
+                root=Path(settings.demo_site_root),
+                base_url=settings.demo_site_base_url,
+            )
+            return published["public_url"]
+    try:
+        created = svc.create_demo(
+            place_id,
+            template_key="premium-v4",
+            services=[],
+            service_areas=[],
+            headline=None,
+            subheadline=None,
+            use_site_branding=True,
+            media_root=Path(settings.demo_site_root),
+            media_base_url=settings.demo_site_base_url,
+        )
+        published = svc.publish_demo(
+            str(created["id"]),
+            root=Path(settings.demo_site_root),
+            base_url=settings.demo_site_base_url,
+        )
+        return published["public_url"]
+    except DemoSiteError as exc:
+        raise OutreachBlocked(f"couldn't publish preview website for this lead: {exc}") from exc
+
+
 def get_service() -> OutreachService:
     settings = get_settings()
     generator = None
@@ -100,6 +143,7 @@ def get_service() -> OutreachService:
         generation_model=settings.openrouter_model if generator else None,
         gmail_sender_email=settings.gmail_sender_email if gmail else None,
         audit_builder=build_default_audit,
+        demo_publisher=build_and_publish_demo,
         email_hosts=get_email_hosts(),
     )
 

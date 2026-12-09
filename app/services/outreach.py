@@ -7,7 +7,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from app.campaigns import (
-    BEFORE_THEY_SELL, COMMERCIAL_ELECTRIC_PERMITS, DEFAULT_CAMPAIGN, EV_PERMITS, MY_ELECTRICAL_PERMIT, RESTAURANT_WEBSITES, get_campaign,
+    BEFORE_THEY_SELL, COMMERCIAL_ELECTRIC_PERMITS, DEFAULT_CAMPAIGN, EV_PERMITS, MY_ELECTRICAL_PERMIT, RESTAURANT_WEBSITES, WEBSITE_PREVIEW, get_campaign,
 )
 from app.integrations.gmail import GmailDraftClient, GmailDraftError
 from app.integrations.openrouter import CLAIM_TOKEN, OpenRouterClient, OpenRouterError
@@ -21,7 +21,7 @@ from app.services.outreach_audit_copy import (
     contact_first_name,
     personal_greeting,
 )
-from app.services import bts_offer, cep_offer, mep_offer, permit_offer, restaurant_offer, seo_offer
+from app.services import bts_offer, cep_offer, mep_offer, permit_offer, restaurant_offer, seo_offer, waas_offer
 from app.services.chatgpt_check import ChatGPTCheckService, has_gap
 from app.services.email_hosts import EmailHostService
 from app.services.email_angles import (
@@ -35,7 +35,7 @@ from app.services.outreach_verification import OutreachClaimVerifier
 PROMPT_VERSION = "outreach-v12"
 FIXED_COPY = "fixed copy"
 # Days to wait after the previous email before each follow-up.
-FOLLOW_UP_GAPS = {2: 3}
+FOLLOW_UP_GAPS = {2: 3, 3: 5}
 # Reports older than this version lack the checks the email and PDF now rely on.
 CURRENT_AUDIT_VERSION = REPORT_VERSION
 MAX_DRAFT_ATTEMPTS = 3
@@ -65,6 +65,7 @@ FIXED_OFFERS = {
     COMMERCIAL_ELECTRIC_PERMITS: cep_offer,
     BEFORE_THEY_SELL: bts_offer,
     RESTAURANT_WEBSITES: restaurant_offer,
+    WEBSITE_PREVIEW: waas_offer,
 }
 
 
@@ -114,6 +115,7 @@ class OutreachService:
         generation_model: str | None = None,
         gmail_sender_email: str | None = None,
         audit_builder: Callable[[str], Any] | None = None,
+        demo_publisher: Callable[[str], str] | None = None,
         chatgpt_check: ChatGPTCheckService | None = None,
         email_hosts: EmailHostService | None = None,
     ) -> None:
@@ -127,6 +129,7 @@ class OutreachService:
         self.gmail_sender_email = gmail_sender_email
         # Callable(place_id) that builds a default audit report.
         self.audit_builder = audit_builder
+        self.demo_publisher = demo_publisher
         self.chatgpt_check = chatgpt_check
 
     def integration_status(self) -> dict:
@@ -397,6 +400,9 @@ class OutreachService:
     def write_offer_draft(self, context: dict, angle: str | None = None) -> dict:
         """A fixed-copy campaign's email, refused unless the lead belongs in that campaign."""
         campaign = get_campaign(context.get("campaign_key"))
+        if campaign.key == WEBSITE_PREVIEW and not context.get("demo_url") and self.demo_publisher is not None:
+            published_url = self.demo_publisher(context["place_id"])
+            context = {**context, "demo_url": published_url}
         offer = FIXED_OFFERS.get(campaign.key)
         if offer is None:
             raise OutreachBlocked(f"{campaign.key} has no fixed-copy email.")
