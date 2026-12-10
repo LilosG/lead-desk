@@ -1,9 +1,4 @@
-"""Design system for the v4 demo template: styles, fonts, palettes and icons.
-
-Every colour on the page is derived from three inputs (ink, accent, surface),
-with contrast checked, so a brand colour pulled from a prospect's site or a
-niche palette always produces readable text and buttons.
-"""
+"""Design system for the v4 demo templates: 6 distinct full-page styles, fonts, palettes and icons."""
 from __future__ import annotations
 
 import colorsys
@@ -12,8 +7,18 @@ import re
 HEX = re.compile(r"^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$")
 
 STYLES: dict[str, dict[str, str]] = {
+    "industrial": {
+        "label": "Industrial Dark",
+        "heading_font": "Space Grotesk",
+        "body_font": "Plus Jakarta Sans",
+        "font_query": "family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700",
+        "heading_weight": "700",
+        "heading_tracking": "-0.03em",
+        "radius": "2px",
+        "radius_lg": "6px",
+    },
     "bold": {
-        "label": "Bold",
+        "label": "Bold Trade",
         "heading_font": "Barlow Condensed",
         "body_font": "Inter",
         "font_query": "family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700",
@@ -23,46 +28,47 @@ STYLES: dict[str, dict[str, str]] = {
         "radius_lg": "10px",
     },
     "clean": {
-        "label": "Clean",
+        "label": "Clinical & Executive",
         "heading_font": "Plus Jakarta Sans",
         "body_font": "Inter",
         "font_query": "family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700",
-        "heading_weight": "600",
+        "heading_weight": "700",
         "heading_tracking": "-0.03em",
-        "radius": "6px",
-        "radius_lg": "14px",
+        "radius": "8px",
+        "radius_lg": "16px",
     },
     "soft": {
-        "label": "Soft premium",
+        "label": "Atelier Warm",
         "heading_font": "Fraunces",
         "body_font": "Inter",
         "font_query": "family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600",
         "heading_weight": "500",
         "heading_tracking": "-0.022em",
-        "radius": "6px",
-        "radius_lg": "18px",
+        "radius": "999px",
+        "radius_lg": "22px",
     },
     "editorial": {
-        "label": "Editorial hospitality",
+        "label": "Editorial Hospitality",
         "heading_font": "Cormorant Garamond",
         "body_font": "Plus Jakarta Sans",
         "font_query": "family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700",
         "heading_weight": "600",
         "heading_tracking": "-0.02em",
-        "radius": "4px",
-        "radius_lg": "12px",
+        "radius": "3px",
+        "radius_lg": "10px",
     },
     "architectural": {
-        "label": "Architectural",
+        "label": "Swiss Architectural",
         "heading_font": "Outfit",
         "body_font": "Plus Jakarta Sans",
         "font_query": "family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700",
         "heading_weight": "700",
         "heading_tracking": "-0.035em",
-        "radius": "4px",
-        "radius_lg": "8px",
+        "radius": "0px",
+        "radius_lg": "2px",
     },
 }
+
 PROFILE_STYLE = {
     "home_service": "bold",
     "auto": "bold",
@@ -138,7 +144,7 @@ def is_brand_usable(hex_color: str | None) -> bool:
     if not color:
         return False
     _, lightness, saturation = hls(color)
-    return saturation >= 0.28 and 0.12 <= lightness <= 0.82
+    return saturation >= 0.24 and 0.12 <= lightness <= 0.84
 
 
 def palette_with_brand(base: dict[str, str], brand_color: str | None) -> dict[str, str]:
@@ -161,7 +167,9 @@ def design_tokens(palette: dict[str, str]) -> dict[str, str]:
     surface = normalize_hex(palette.get("surface")) or "#f5f4f1"
     if contrast(ink, "#ffffff") < 7:
         ink = _until_contrast(ink, "#ffffff", 7, "#000000")
-    dark = mix(ink, "#000000", 0.38)
+    dark = mix(ink, "#000000", 0.42)
+    obsidian = mix(ink, "#090b0e", 0.78)
+    obsidian_card = mix(ink, "#14181f", 0.68)
     on_accent = "#ffffff" if contrast(accent, "#ffffff") >= contrast(accent, "#111111") else "#111111"
     if contrast(accent, on_accent) < 3.0:
         accent = _until_contrast(accent, on_accent, 3.1, "#000000" if on_accent == "#ffffff" else "#ffffff")
@@ -172,17 +180,20 @@ def design_tokens(palette: dict[str, str]) -> dict[str, str]:
         "ink_soft": mix(ink, "#ffffff", 0.18),
         "accent": accent,
         "surface": surface,
-        "surface_alt": mix(surface, ink, 0.035),
+        "surface_alt": mix(surface, ink, 0.045),
+        "warm": mix(surface, "#efe6d8", 0.65),
         "dark": dark,
+        "obsidian": obsidian,
+        "obsidian_card": obsidian_card,
         "on_accent": on_accent,
         "accent_text": accent_text,
         "accent_on_dark": accent_on_dark,
         "accent_soft": mix(accent, "#ffffff", 0.88),
         "muted": mix(ink, "#ffffff", 0.42),
-        "line": mix(ink, "#ffffff", 0.87),
-        "line_strong": mix(ink, "#ffffff", 0.76),
-        "muted_on_dark": mix(dark, "#ffffff", 0.72),
-        "line_on_dark": mix(dark, "#ffffff", 0.16),
+        "line": mix(ink, "#ffffff", 0.86),
+        "line_strong": mix(ink, "#ffffff", 0.74),
+        "muted_on_dark": mix(dark, "#ffffff", 0.74),
+        "line_on_dark": mix(dark, "#ffffff", 0.18),
     }
 
 
@@ -227,7 +238,7 @@ _ICON_RULES: list[tuple[str, str]] = [
     (r"reserv|book a table", "calendar"),
     (r"dinner|lunch|brunch|menu|cater|kitchen|chef|dining|banquet", "utensils"),
     (r"sign|channel letter|monument|pylon|wayfinding", "sign"),
-    (r"tenant improvement|commercial building|rooftop", "building"),
+    (r"tenant improvement|commercial|building|rooftop|industrial", "building"),
     (r"ev\b|charger|charging", "plug"),
     (r"panel|breaker|electric|wiring|rewir|generator|outlet|surge", "bolt"),
     (r"light", "light"),
@@ -250,7 +261,7 @@ _ICON_RULES: list[tuple[str, str]] = [
     (r"emergenc|24|urgent|storm", "shield"),
     (r"maintenance|tune|plan|schedul|appointment", "calendar"),
     (r"repair|fix|install|replace|assembl|door|window", "wrench"),
-    (r"home|house|remodel|renovat", "home"),
+    (r"home|house|remodel|renovat|residential", "home"),
 ]
 
 
