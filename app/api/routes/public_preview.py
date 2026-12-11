@@ -354,7 +354,7 @@ def generate_public_preview_pack(
         defaults = options.get("defaults") or {}
         areas = list(defaults.get("service_areas") or [])
         scraped_svcs = [s for s in (precomputed_brand.get("scraped_services") or []) if s]
-        is_preset = vertical_config.is_preset_vertical(vertical)
+        is_preset = vertical in getattr(vertical_config, 'VERTICAL_CONFIGS', {})
         chosen_services: list[str] = (
             suggested_services(scraped_svcs, vertical)
             if scraped_svcs
