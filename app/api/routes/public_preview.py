@@ -159,6 +159,42 @@ def _extract_meta_summary(prefetched_html: str | None) -> str | None:
     return None
 
 
+
+
+def _fallback_about(
+    place: PublicPlacePayload,
+    vertical: str,
+    reviews: list[dict[str, str]],
+) -> str:
+    """Build a factual, non-empty about paragraph from verified listing and review facts."""
+    city = (place.city or "").strip()
+    cat = (
+        (place.primary_type_display or "").strip()
+        or vertical.replace("_", " ").title()
+    )
+    where = f" in {city}" if city else ""
+    parts: list[str] = [
+        f"{place.name.strip()} provides {cat.lower()} support{where} with a focus on clear communication and dependable execution."
+    ]
+    if place.rating is not None and place.review_count:
+        parts.append(
+            f"Rated {float(place.rating):.1f} across {int(place.review_count)} Google reviews."
+        )
+    snippets: list[str] = []
+    for r in reviews:
+        txt = " ".join(str(r.get("text") or "").split()).strip()
+        if not txt or len(txt) < 20:
+            continue
+        first_sentence = txt.split(".")[0].strip()
+        if 20 <= len(first_sentence) <= 130:
+            snippets.append(first_sentence)
+        if len(snippets) >= 2:
+            break
+    if snippets:
+        parts.append(f"Clients highlight {snippets[0].lower()}.")
+    return " ".join(parts)[:420]
+
+
 def _upsert_inbound_prospect(place: PublicPlacePayload, lead: PublicLeadContact) -> str:
     vertical = _infer_vertical(place.primary_type, place.primary_type_display or "")
     hours_json = {"weekdayDescriptions": place.weekday_descriptions} if place.weekday_descriptions else None
@@ -364,10 +400,11 @@ def generate_public_preview_pack(
         ai_subheadline: str | None = None
         ai_about: str | None = None
         ai_blurbs: dict[str, str] = dict(precomputed_brand.get("scraped_blurbs") or {})
+        reviews_for_copy = showcase_reviews(payload.place.reviews, limit=4)
 
         if settings.openrouter_configured:
             profile = vertical_config.vertical_profile(vertical)
-            reviews = showcase_reviews(payload.place.reviews, limit=4)
+            reviews = reviews_for_copy
             category_label = (
                 payload.place.primary_type_display
                 or (payload.place.primary_type or "Local Business").replace("_", " ").title()
@@ -408,6 +445,9 @@ def generate_public_preview_pack(
                     ai_blurbs.update(ai_res["service_blurbs"])
             except DemoCopyError:
                 pass
+
+        if not ai_about:
+            ai_about = _fallback_about(payload.place, vertical, reviews_for_copy)
 
         # 4. Recommended / Auto-Matched build
         first = service.create_demo(

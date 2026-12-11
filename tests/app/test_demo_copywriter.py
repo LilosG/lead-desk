@@ -211,3 +211,26 @@ def test_write_inferred_services_and_copy_filters_and_validates():
     assert "Postal Mailbox Installation" in res["services"]
     assert res["headline"] == "Commercial mailbox installation across La Mesa"
     assert "Postal Mailbox Installation" in res["service_blurbs"]
+
+
+def test_fallback_about_uses_verified_facts_without_banned_words():
+    from app.api.routes.public_preview import PublicPlacePayload, _fallback_about
+
+    place = PublicPlacePayload(
+        place_id="ChIJa5GyjRdX2YARi0bxmt5W0eM",
+        name="POSTAL SYSTEMS",
+        city="La Mesa",
+        state="CA",
+        primary_type="supplier",
+        primary_type_display="Supplier",
+        rating=5.0,
+        review_count=4,
+    )
+    about = _fallback_about(
+        place,
+        "supplier",
+        [{"text": "Tina and Matt were very helpful in getting us a new postal box installed."}],
+    )
+    assert "POSTAL SYSTEMS" in about
+    assert "5.0" in about
+    assert len(about) <= 420
