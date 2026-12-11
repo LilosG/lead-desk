@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from bs4 import BeautifulSoup
 from fastapi import APIRouter, Header, HTTPException, status
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
@@ -15,7 +16,12 @@ from app.core.config import get_settings
 from app.core.database import pool
 from app.repositories.demo_sites import DemoSiteRepository
 from app.repositories.prospects import ProspectRepository
+from app.services.demo_autofill import suggested_services
+from app.services.demo_brand import extract_brand, ingest_external_photos
+from app.services.demo_copywriter import DemoCopyError, write_demo_copy, write_inferred_services_and_copy
 from app.services.demo_design import STYLES
+from app.services.demo_site_renderer_v3 import niche_copy
+from app.services.demo_sites import showcase_reviews
 from app.services.demo_sites import DemoSiteError, DemoSiteService
 from pipeline import verticals as vertical_config
 
@@ -27,6 +33,7 @@ _PRIMARY_TYPE_TO_VERTICAL: dict[str, str] = {
     "hvac_contractor": "hvac",
     "roofing_contractor": "roofing",
     "general_contractor": "handyman",
+    "handyman": "handyman",
     "painter": "handyman",
     "landscaper": "landscaping",
     "dentist": "dentist",
@@ -72,12 +79,15 @@ class PublicPlacePayload(BaseModel):
     google_maps_uri: str | None = Field(default=None, max_length=500)
     primary_type: str | None = Field(default=None, max_length=120)
     primary_type_display: str | None = Field(default=None, max_length=120)
+    editorial_summary: str | None = Field(default=None, max_length=600)
     rating: float | None = None
     review_count: int | None = None
     lat: float | None = None
     lng: float | None = None
     weekday_descriptions: list[str] = Field(default_factory=list)
     reviews: list[dict[str, Any]] = Field(default_factory=list)
+    photo_urls: list[str] = Field(default_factory=list)
+    prefetched_html: str | None = Field(default=None, max_length=600_000)
 
 
 class PublicLeadContact(BaseModel):
@@ -96,7 +106,7 @@ def _infer_vertical(primary_type: str | None, types_text: str = "") -> str:
     if pt in _PRIMARY_TYPE_TO_VERTICAL:
         return _PRIMARY_TYPE_TO_VERTICAL[pt]
     combined = f"{pt} {types_text}".lower()
-    if "restaurant" in combined or "food" in combined or "cafe" in combined:
+    if any(k in combined for k in ("restaurant", "cafe", "bakery", "bistro", "pizzeria", "bar_and_grill")):
         return "restaurant"
     if "electric" in combined:
         return "electrician"
@@ -114,13 +124,39 @@ def _infer_vertical(primary_type: str | None, types_text: str = "") -> str:
         return "med_spa"
     if "law" in combined or "attorney" in combined:
         return "personal_injury_attorney"
-    if "auto" in combined or "car_" in combined:
+    if "auto_repair" in combined or "car_repair" in combined or "mechanic" in combined:
         return "auto_repair"
     if "real_estate" in combined:
         return "real_estate_agent"
     if "landscap" in combined or "lawn" in combined:
         return "landscaping"
-    return "handyman"
+    if "handyman" in combined or "home_improvement" in combined:
+        return "handyman"
+    # Open vertical: preserve actual normalized primary_type instead of forcing "handyman"
+    try:
+        return vertical_config.normalize_vertical_key(pt or types_text or "local_business")
+    except ValueError:
+        return "local_business"
+
+
+def _extract_meta_summary(prefetched_html: str | None) -> str | None:
+    if not prefetched_html:
+        return None
+    try:
+        soup = BeautifulSoup(prefetched_html[:120_000], "html.parser")
+        for attrs in ({"name": "description"}, {"property": "og:description"}):
+            tag = soup.find("meta", attrs=attrs)
+            content = " ".join(str((tag.get("content") if tag else "") or "").split())
+            if len(content) >= 24:
+                return content[:300]
+        h1 = soup.find("h1")
+        if h1:
+            txt = " ".join(h1.get_text(" ", strip=True).split())
+            if len(txt) >= 12:
+                return txt[:200]
+    except Exception:
+        return None
+    return None
 
 
 def _upsert_inbound_prospect(place: PublicPlacePayload, lead: PublicLeadContact) -> str:
@@ -134,6 +170,7 @@ def _upsert_inbound_prospect(place: PublicPlacePayload, lead: PublicLeadContact)
         "websiteUri": place.website_url,
         "googleMapsUri": place.google_maps_uri,
         "primaryType": place.primary_type,
+        "editorialSummary": {"text": place.editorial_summary} if place.editorial_summary else None,
         "rating": place.rating,
         "userRatingCount": place.review_count,
         "reviews": place.reviews,
@@ -144,9 +181,9 @@ def _upsert_inbound_prospect(place: PublicPlacePayload, lead: PublicLeadContact)
     with pool.connection() as conn:
         with conn.transaction():
             with conn.cursor() as cur:
-                cur.execute("select 1 from businesses where place_id = %s", (place.place_id,))
-                exists = cur.fetchone() is not None
-                if not exists:
+                cur.execute("select vertical, primary_type from businesses where place_id = %s", (place.place_id,))
+                existing = cur.fetchone()
+                if existing is None:
                     run_id = str(uuid4())
                     market_label = ", ".join(p for p in [place.city, place.state] if p) or "Inbound Web"
                     cur.execute(
@@ -190,26 +227,48 @@ def _upsert_inbound_prospect(place: PublicPlacePayload, lead: PublicLeadContact)
                         (place.place_id, vertical, run_id, run_id),
                     )
                 else:
+                    # Repair stale "handyman" fallback if actual primary_type is not a handyman
+                    prev_vertical = (existing.get("vertical") or "").strip().lower()
+                    repaired_vertical = (
+                        vertical
+                        if (not prev_vertical or (prev_vertical == "handyman" and vertical != "handyman"))
+                        else existing.get("vertical")
+                    )
                     cur.execute(
                         """
                         update businesses
                         set
-                            website_url = coalesce(businesses.website_url, %s),
-                            phone = coalesce(businesses.phone, %s),
-                            hours_json = coalesce(businesses.hours_json, %s),
-                            street = coalesce(businesses.street, %s),
-                            google_maps_uri = coalesce(businesses.google_maps_uri, %s)
+                            vertical = %s,
+                            primary_type = coalesce(%s, businesses.primary_type),
+                            website_url = coalesce(%s, businesses.website_url),
+                            phone = coalesce(%s, businesses.phone),
+                            hours_json = coalesce(%s, businesses.hours_json),
+                            street = coalesce(%s, businesses.street),
+                            rating = coalesce(%s, businesses.rating),
+                            review_count = coalesce(%s, businesses.review_count),
+                            google_maps_uri = coalesce(%s, businesses.google_maps_uri),
+                            raw_places_payload = case
+                                when %s::boolean then %s
+                                else businesses.raw_places_payload
+                            end
                         where place_id = %s
                         """,
                         (
+                            repaired_vertical,
+                            place.primary_type,
                             place.website_url,
                             place.phone or lead.phone,
                             Jsonb(hours_json) if hours_json else None,
                             place.street,
+                            place.rating,
+                            place.review_count,
                             place.google_maps_uri,
+                            bool(place.reviews),
+                            Jsonb(raw_payload),
                             place.place_id,
                         ),
                     )
+                    vertical = repaired_vertical or vertical
 
                 if emails:
                     cur.execute(
@@ -264,38 +323,114 @@ def generate_public_preview_pack(
     service = DemoSiteService(ProspectRepository(pool), DemoSiteRepository(pool))
 
     try:
-        # 1. Recommended / Auto-Matched build (runs extract_brand once & caches real photos/services)
+        # 1. Extract website brand once (using prefetched_html if prospect's WAF blocks datacenter IPs)
+        precomputed_brand = extract_brand(
+            payload.place.website_url,
+            place_id=payload.place.place_id,
+            business_name=payload.place.name,
+            root=root,
+            base_url=base_url,
+            prefetched_html=payload.place.prefetched_html,
+        )
+
+        # 2. Fall back to or supplement with real Google Business Profile photos so hero/gallery are never empty boxes
+        site_photos = list(precomputed_brand.get("site_photos") or [])
+        if len(site_photos) < 3 and payload.place.photo_urls:
+            gbp_photos = ingest_external_photos(
+                payload.place.photo_urls,
+                place_id=payload.place.place_id,
+                root=root,
+                base_url=base_url,
+            )
+            for p_url in gbp_photos:
+                if p_url not in site_photos:
+                    site_photos.append(p_url)
+                if len(site_photos) >= 3:
+                    break
+            precomputed_brand["site_photos"] = site_photos
+
+        # 3. Synthesize grounded services + agency conversion copy via AI when configured
+        options = service.options_for_prospect(payload.place.place_id)
+        defaults = options.get("defaults") or {}
+        areas = list(defaults.get("service_areas") or [])
+        scraped_svcs = [s for s in (precomputed_brand.get("scraped_services") or []) if s]
+        is_preset = vertical_config.is_preset_vertical(vertical)
+        chosen_services: list[str] = (
+            suggested_services(scraped_svcs, vertical)
+            if scraped_svcs
+            else (list(defaults.get("services") or []) if is_preset else [])
+        )
+        ai_headline: str | None = None
+        ai_subheadline: str | None = None
+        ai_about: str | None = None
+        ai_blurbs: dict[str, str] = dict(precomputed_brand.get("scraped_blurbs") or {})
+
+        if settings.openrouter_configured:
+            profile = vertical_config.vertical_profile(vertical)
+            reviews = showcase_reviews(payload.place.reviews, limit=4)
+            category_label = (
+                payload.place.primary_type_display
+                or (payload.place.primary_type or "Local Business").replace("_", " ").title()
+            )
+            facts = {
+                "name": payload.place.name,
+                "category": category_label,
+                "city": payload.place.city or (areas[0] if areas else "your area"),
+                "areas": areas,
+                "services": chosen_services,
+                "audience": niche_copy(profile)["audience"],
+                "rating": payload.place.rating,
+                "review_count": payload.place.review_count,
+                "review_texts": [r["text"] for r in reviews],
+                "editorial_summary": payload.place.editorial_summary,
+                "site_summary": _extract_meta_summary(payload.place.prefetched_html),
+            }
+            try:
+                if not chosen_services:
+                    ai_res = write_inferred_services_and_copy(
+                        facts,
+                        api_key=settings.openrouter_api_key or "",
+                        model=settings.demo_copy_model,
+                    )
+                    if ai_res.get("services"):
+                        chosen_services = ai_res["services"]
+                else:
+                    ai_res = write_demo_copy(
+                        facts,
+                        api_key=settings.openrouter_api_key or "",
+                        model=settings.demo_copy_model,
+                        timeout=22.0,
+                    )
+                ai_headline = ai_res.get("headline")
+                ai_subheadline = ai_res.get("subheadline")
+                ai_about = ai_res.get("about")
+                if ai_res.get("service_blurbs"):
+                    ai_blurbs.update(ai_res["service_blurbs"])
+            except DemoCopyError:
+                pass
+
+        # 4. Recommended / Auto-Matched build
         first = service.create_demo(
             payload.place.place_id,
             template_key="premium-v4",
-            services=[],
-            service_areas=[],
-            headline=None,
-            subheadline=None,
-            use_site_branding=True,
+            services=chosen_services,
+            service_areas=areas,
+            headline=ai_headline,
+            subheadline=ai_subheadline,
+            about=ai_about,
+            service_blurbs=ai_blurbs,
+            use_site_branding=False,
+            precomputed_brand=precomputed_brand,
             media_root=root,
             media_base_url=base_url,
         )
         pub_first = service.publish_demo(first["id"], root=root, base_url=base_url)
         primary_style = str((first.get("brand_snapshot") or {}).get("style") or "bold")
 
-        # Pick 2 distinct companion architectures so all 3 options look completely different
         second_style = _SECOND_STYLE.get(primary_style, "bold")
         third_style = "architectural" if primary_style != "architectural" and second_style != "architectural" else "clean"
 
-        # Reuse extracted content, photos, brand & heritage so options 2 & 3 render instantaneously
         c_snap = first.get("content_snapshot") or {}
-        b_snap = first.get("brand_snapshot") or {}
-        s_snap = first.get("source_snapshot") or {}
-        reused_brand: dict[str, Any] = {
-            "color": b_snap.get("brand_color"),
-            "logo_url": b_snap.get("logo_url"),
-            "logo_on_dark": bool(b_snap.get("logo_on_dark")),
-            "source": b_snap.get("brand_source"),
-            "established_year": s_snap.get("established_year"),
-            "is_commercial": bool(s_snap.get("is_commercial")),
-        }
-
         previews = [
             {
                 "style": primary_style,
@@ -319,7 +454,7 @@ def generate_public_preview_pack(
                 secondary_image_url=c_snap.get("secondary_image_url"),
                 service_blurbs=c_snap.get("service_blurbs") or {},
                 use_site_branding=False,
-                precomputed_brand=reused_brand,
+                precomputed_brand=precomputed_brand,
                 media_root=root,
                 media_base_url=base_url,
             )

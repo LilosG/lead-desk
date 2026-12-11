@@ -151,3 +151,63 @@ def test_demo_copy_model_defaults_to_the_stronger_writer(monkeypatch):
     with pytest.raises(ValueError):
         Settings(DATABASE_URL="postgresql://x", AUTH_USERNAME="u", AUTH_PASSWORD_HASH="pbkdf2_sha256$x",
                  AUTH_SESSION_SECRET="s" * 32, DEMO_COPY_MODEL="some/unapproved-model")
+
+
+def test_infer_vertical_preserves_open_categories_instead_of_handyman():
+    from app.api.routes.public_preview import _infer_vertical
+
+    assert _infer_vertical("supplier", "Supplier") == "supplier"
+    assert _infer_vertical("electrician", "Electrician") == "electrician"
+    assert _infer_vertical("shipping_and_mailing_service", "Shipping Service") == "shipping_and_mailing_service"
+
+
+def test_write_inferred_services_and_copy_filters_and_validates():
+    import json
+    from app.services.demo_copywriter import write_inferred_services_and_copy
+
+    class FakeResp:
+        ok = True
+        status_code = 200
+        def json(self):
+            return {
+                "choices": [{
+                    "message": {
+                        "content": json.dumps({
+                            "services": [
+                                "Postal Mailbox Installation",
+                                "Cluster Box Replacement",
+                                "Property Manager Mailboxes",
+                                "City Permit Coordination",
+                            ],
+                            "headlines": [
+                                "Commercial mailbox installation across La Mesa",
+                                "Postal Systems - La Mesa",
+                            ],
+                            "subheadline": "Postal Systems installs and replaces commercial postal mailboxes across La Mesa.",
+                            "about": "Property managers rely on Postal Systems for responsive mailbox replacements and clean site work.",
+                            "service_blurbs": {
+                                "Postal Mailbox Installation": "Complete mailbox installation and site cleanup for commercial properties.",
+                            },
+                        })
+                    }
+                }]
+            }
+
+    res = write_inferred_services_and_copy(
+        {
+            "name": "POSTAL SYSTEMS",
+            "category": "Supplier",
+            "city": "La Mesa",
+            "areas": ["La Mesa", "San Diego"],
+            "audience": "customers",
+            "rating": 5.0,
+            "review_count": 4,
+            "review_texts": ["Tina and Matt installed a new postal box for our property."],
+        },
+        api_key="test-key",
+        model="anthropic/claude-haiku-4.5",
+        post=lambda *a, **kw: FakeResp(),
+    )
+    assert "Postal Mailbox Installation" in res["services"]
+    assert res["headline"] == "Commercial mailbox installation across La Mesa"
+    assert "Postal Mailbox Installation" in res["service_blurbs"]

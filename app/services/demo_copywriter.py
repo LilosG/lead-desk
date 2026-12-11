@@ -213,3 +213,100 @@ def write_demo_copy(
         raise DemoCopyError("none of the suggested copy passed the checks")
     result["model"] = model
     return result
+
+
+SERVICE_INFER_SYSTEM_PROMPT = """You are a senior agency strategist preparing homepage offerings and conversion copy for a real local business.
+Use ONLY the verified Google listing category, summary, and customer review details provided.
+
+Task:
+1. Identify 4 to 6 concrete, specific services or capabilities this business actually provides based on the reviews, summary, and category (2 to 4 words each, Title Case, e.g. "Postal Mailbox Installation", "Cluster Box Replacement", "Property Manager Setup"). Never invent unrelated trades (never output handyman/drywall/painting unless the business is actually a handyman). Never include numbers, prices, "Free", "24/7", "Licensed", or "Best".
+2. Write 3 benefit-led hero headlines (4 to 9 words, <= 60 chars, third-person, DO NOT include the business name, no "Category in City" directory labels, no exclamation marks).
+3. Write subheadline (<= 180 chars, third-person, names the business, core work, and city), about (2-3 concrete sentences <= 420 chars weaving in specific details customers praised in reviews, third-person, never "we/our/us"), and service_blurbs (one crisp <= 120 char line per service).
+4. Strict compliance: NO unverified claims (no licences, insured, bonded, certified, years, founding dates, guarantees, warranties, awards, best, prices, discounts, free, fast/quick, response times, 24/7, same-day, or customer counts). Only the exact Google rating and review count numbers are permitted.
+
+Return JSON only:
+{"services": ["...", "..."], "headlines": ["...", "...", "..."], "subheadline": "...", "about": "...", "service_blurbs": {"<exact service name>": "..."}}"""
+
+
+def _clean_service_title(raw: Any) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    title = " ".join(raw.replace("&amp;", "&").split()).strip(' .,:;!-|"')
+    if not (4 <= len(title) <= 42):
+        return None
+    if BANNED.search(title) or any(ch.isdigit() for ch in title):
+        return None
+    return title
+
+
+def write_inferred_services_and_copy(
+    facts: dict[str, Any],
+    *,
+    api_key: str,
+    model: str,
+    post: Post = requests.post,
+    timeout: float = 25.0,
+) -> dict[str, Any]:
+    """Infer 4-6 grounded services + agency conversion copy for open/unscraped niches."""
+    lines = [
+        f"Business: {facts['name']}",
+        f"Category: {facts['category']}",
+        f"City: {facts['city']}",
+        f"Areas served: {', '.join(facts.get('areas') or [])}",
+        f"Their customers are called: {facts.get('audience') or 'customers'}",
+    ]
+    if facts.get("editorial_summary"):
+        lines.append(f"Google editorial summary: {facts['editorial_summary'][:300]}")
+    if facts.get("site_summary"):
+        lines.append(f"Website summary: {facts['site_summary'][:300]}")
+    if facts.get("rating") is not None and facts.get("review_count") is not None:
+        lines.append(f"Google rating: {facts['rating']:.1f} from {facts['review_count']} reviews")
+    for text in (facts.get("review_texts") or [])[:4]:
+        if text:
+            lines.append(f"Customer review: {text[:420]}")
+
+    payload: dict[str, Any] = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": SERVICE_INFER_SYSTEM_PROMPT},
+            {"role": "user", "content": "\n".join(lines)},
+        ],
+        "max_tokens": 1050,
+        "temperature": 0.45,
+    }
+    try:
+        response = post(
+            OPENROUTER_CHAT_URL,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "HTTP-Referer": "https://lilosgrowth.com",
+                "X-Title": "Lilos Growth Website Preview",
+            },
+            json=payload,
+            timeout=timeout,
+        )
+    except requests.RequestException as exc:
+        raise DemoCopyError("the copy request failed") from exc
+    if not response.ok:
+        raise DemoCopyError(f"the text model returned HTTP {response.status_code}")
+    try:
+        content = response.json()["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        raise DemoCopyError("the text model returned no text") from exc
+
+    parsed = _parse(content)
+    raw_services = parsed.get("services") if isinstance(parsed.get("services"), list) else []
+    inferred_services: list[str] = []
+    for item in raw_services:
+        cleaned = _clean_service_title(item)
+        if cleaned and cleaned.lower() not in {s.lower() for s in inferred_services}:
+            inferred_services.append(cleaned)
+        if len(inferred_services) >= 6:
+            break
+
+    facts_with_services = {**facts, "services": inferred_services or (facts.get("services") or [])}
+    checked = checked_copy(parsed, facts_with_services)
+    checked["services"] = inferred_services
+    checked["model"] = model
+    return checked

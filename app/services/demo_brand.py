@@ -15,7 +15,10 @@ from PIL import Image, UnidentifiedImageError
 
 from app.services.demo_design import hls, is_brand_usable, normalize_hex
 
-USER_AGENT = "Mozilla/5.0 (compatible; LilosGrowthDemoBuilder/1.0)"
+USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 PAGE_LIMIT = 2_000_000
 LOGO_LIMIT = 1_500_000
 PHOTO_LIMIT = 3_500_000
@@ -33,7 +36,15 @@ def _fetch(url: str, limit: int) -> bytes | None:
         return None
     try:
         with requests.get(
-            url, headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT, stream=True, allow_redirects=True,
+            url,
+            headers={
+                "User-Agent": USER_AGENT,
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+                "Accept-Language": "en-US,en;q=0.9",
+            },
+            timeout=TIMEOUT,
+            stream=True,
+            allow_redirects=True,
         ) as response:
             if not response.ok:
                 return None
@@ -419,6 +430,27 @@ def _extract_real_photos(
     return saved
 
 
+def ingest_external_photos(
+    photo_urls: list[str],
+    *,
+    place_id: str,
+    root: Path,
+    base_url: str,
+    fetch: Fetcher = _fetch,
+) -> list[str]:
+    """Download, validate, resize, and self-host external (e.g. GBP) photos."""
+    cleaned = [u.strip() for u in (photo_urls or []) if isinstance(u, str) and u.strip().startswith("https://")]
+    if not cleaned:
+        return []
+    return _extract_real_photos(
+        cleaned[:6],
+        root=root,
+        base_url=base_url,
+        place_id=place_id,
+        fetch=fetch,
+    )
+
+
 def extract_brand(
     website_url: str | None,
     *,
@@ -427,6 +459,7 @@ def extract_brand(
     root: Path,
     base_url: str,
     fetch: Fetcher = _fetch,
+    prefetched_html: str | None = None,
 ) -> dict[str, Any]:
     result: dict[str, Any] = {
         "color": None,
@@ -440,19 +473,25 @@ def extract_brand(
         "site_photos": [],
         "source": website_url,
     }
-    if not website_url:
+    if not website_url and not prefetched_html:
         return result
     try:
-        html = fetch(website_url, PAGE_LIMIT)
-        if not html:
-            return result
-        raw_text = html.decode("utf-8", errors="ignore")
+        if prefetched_html and len(prefetched_html.strip()) >= 120:
+            raw_text = prefetched_html[:PAGE_LIMIT]
+        else:
+            if not website_url:
+                return result
+            html = fetch(website_url, PAGE_LIMIT)
+            if not html:
+                return result
+            raw_text = html.decode("utf-8", errors="ignore")
+        effective_url = website_url or "https://example.invalid/"
         soup = BeautifulSoup(raw_text, "html.parser")
         result["color"] = _theme_color(soup)
         result["dark_theme"] = _detect_dark_theme(soup, raw_text)
         result.update(_extract_site_facts(soup, business_name))
 
-        logo_cands = _logo_candidates(soup, website_url, business_name)
+        logo_cands = _logo_candidates(soup, effective_url, business_name)
         for logo_url in logo_cands:
             is_svg_url = logo_url.lower().split("?")[0].endswith(".svg")
             data = fetch(logo_url, SVG_LIMIT if is_svg_url else LOGO_LIMIT)
@@ -489,7 +528,7 @@ def extract_brand(
             break
 
         if not result["logo_url"]:
-            for inline_svg in _inline_svg_candidates(soup, website_url, business_name):
+            for inline_svg in _inline_svg_candidates(soup, effective_url, business_name):
                 cleaned = _sanitize_svg(inline_svg)
                 if cleaned is not None:
                     svg_bytes, color, light = cleaned
@@ -498,7 +537,7 @@ def extract_brand(
                     result["color"] = result["color"] or color
                     break
 
-        photo_cands = _photo_candidates(soup, website_url, set(logo_cands))
+        photo_cands = _photo_candidates(soup, effective_url, set(logo_cands))
         if photo_cands:
             result["site_photos"] = _extract_real_photos(
                 photo_cands, root=root, base_url=base_url, place_id=place_id, fetch=fetch,
