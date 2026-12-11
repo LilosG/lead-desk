@@ -408,3 +408,26 @@ def test_create_v4_demo_with_precomputed_brand_skips_scraping(monkeypatch, tmp_p
     assert demo["brand_snapshot"]["palette"]["accent"] == "#e63946"
     assert demo["source_snapshot"]["established_year"] == 1998
     assert demo["source_snapshot"]["is_commercial"] is True
+
+
+def test_create_v4_demo_falls_back_to_unscored_business(tmp_path):
+    class UnscoredInboundRepo(V4Repo):
+        def get_prospect(self, place_id):
+            return None
+
+        def get_business_for_demo(self, place_id):
+            return super().get_prospect(place_id)
+
+    demo = DemoSiteService(UnscoredInboundRepo(), FakeDemoRepository()).create_demo(
+        "p-inbound",
+        template_key="premium-v4",
+        services=[],
+        service_areas=[],
+        headline=None,
+        subheadline=None,
+        use_site_branding=False,
+        media_root=tmp_path,
+        media_base_url="https://demo.example",
+    )
+    assert demo["place_id"] == "p-inbound"
+    assert "Volt Electric" in demo["html_document"]

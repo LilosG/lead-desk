@@ -265,6 +265,47 @@ class ProspectRepository:
                 cur.execute(query, (place_id,))
                 return cur.fetchone()
 
+
+    def get_business_for_demo(self, place_id: str) -> dict[str, Any] | None:
+        """Direct business lookup for demo generation, including unscored inbound leads."""
+        query = """
+            select
+                b.place_id,
+                b.name,
+                b.vertical,
+                b.primary_type,
+                b.types,
+                b.business_status,
+                b.formatted_address,
+                b.city,
+                b.state,
+                b.postal_code,
+                b.lat,
+                b.lng,
+                b.phone,
+                we.emails_found[1] as email,
+                b.website_url,
+                b.google_maps_uri,
+                b.rating,
+                b.review_count,
+                b.last_review_days,
+                b.recent_reviews_90d,
+                b.has_hours,
+                b.photo_count,
+                null::timestamptz as scored_at,
+                r.geo_label as market
+            from businesses b
+            left join runs r
+              on r.id = b.last_seen_run
+            left join website_enrichment we
+              on we.place_id = b.place_id
+            where b.place_id = %s
+        """
+        with self.pool.connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, (place_id,))
+                return cur.fetchone()
+
     def get_google_reviews(self, place_id: str) -> list[dict[str, Any]]:
         """The reviews Google returned for this business in its last sweep."""
         query = "select raw_places_payload -> 'reviews' as reviews from businesses where place_id = %s"

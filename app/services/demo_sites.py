@@ -146,8 +146,17 @@ class DemoSiteService:
         self.prospect_repository = prospect_repository
         self.demo_repository = demo_repository
 
-    def options_for_prospect(self, place_id: str) -> dict[str, Any]:
+    def _lookup_prospect(self, place_id: str) -> dict[str, Any] | None:
         prospect = self.prospect_repository.get_prospect(place_id)
+        if prospect is not None:
+            return prospect
+        fallback = getattr(self.prospect_repository, "get_business_for_demo", None)
+        if fallback is None:
+            return None
+        return fallback(place_id)
+
+    def options_for_prospect(self, place_id: str) -> dict[str, Any]:
+        prospect = self._lookup_prospect(place_id)
         if prospect is None:
             raise DemoSiteError("prospect not found")
 
@@ -247,7 +256,7 @@ class DemoSiteService:
         media_root: Path | None = None,
         media_base_url: str | None = None,
     ) -> dict[str, Any]:
-        prospect = self.prospect_repository.get_prospect(place_id)
+        prospect = self._lookup_prospect(place_id)
         if prospect is None:
             raise DemoSiteError("prospect not found")
         if template_key not in _valid_template_keys():
@@ -389,7 +398,7 @@ class DemoSiteService:
         api_key: str,
         model: str,
     ) -> dict[str, Any]:
-        prospect = self.prospect_repository.get_prospect(place_id)
+        prospect = self._lookup_prospect(place_id)
         if prospect is None:
             raise DemoSiteError("prospect not found")
         audit = self._website_audit(place_id)

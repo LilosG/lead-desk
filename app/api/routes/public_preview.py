@@ -151,8 +151,8 @@ def _upsert_inbound_prospect(place: PublicPlacePayload, lead: PublicLeadContact)
                     market_label = ", ".join(p for p in [place.city, place.state] if p) or "Inbound Web"
                     cur.execute(
                         """
-                        insert into runs (id, geo_label, verticals, notes, status, stage)
-                        values (%s, %s, %s, %s, 'completed', 'finalize')
+                        insert into runs (id, finished_at, geo_label, verticals, notes, status, stage)
+                        values (%s, now(), %s, %s, %s, 'completed', 'finalize')
                         """,
                         (run_id, market_label, [vertical], "Inbound preview from lilosgrowth.com"),
                     )
