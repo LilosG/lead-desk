@@ -1,6 +1,7 @@
 """Token-protected public preview-pack generator for lilosgrowth.com."""
 from __future__ import annotations
 
+import logging
 import os
 import secrets
 from pathlib import Path
@@ -20,10 +21,14 @@ from app.services.demo_autofill import suggested_services
 from app.services.demo_brand import extract_brand, ingest_external_photos
 from app.services.demo_copywriter import DemoCopyError, write_demo_copy, write_inferred_services_and_copy
 from app.services.demo_design import STYLES
+from app.services.demo_media import DemoMediaError, DemoMediaRepository, DemoMediaService
 from app.services.demo_site_renderer_v3 import niche_copy
 from app.services.demo_sites import showcase_reviews
 from app.services.demo_sites import DemoSiteError, DemoSiteService
 from pipeline import verticals as vertical_config
+
+logger = logging.getLogger(__name__)
+
 
 router = APIRouter(prefix="/api/public", tags=["public-preview"])
 
@@ -383,6 +388,42 @@ def generate_public_preview_pack(
                     site_photos.append(p_url)
                 if len(site_photos) >= 3:
                     break
+            precomputed_brand["site_photos"] = site_photos
+
+        if (
+            len(site_photos) < 3
+            and settings.openrouter_configured
+            and settings.demo_image_model
+        ):
+            media_svc = DemoMediaService(ProspectRepository(pool), DemoMediaRepository(pool))
+            for role in ("hero", "work", "secondary"):
+                if len(site_photos) >= 3:
+                    break
+                try:
+                    asset = media_svc.generate(
+                        payload.place.place_id,
+                        role=role,
+                        api_key=settings.openrouter_api_key or "",
+                        model=settings.demo_image_model,
+                        root=root,
+                        base_url=base_url,
+                    )
+                    gen_url = (asset or {}).get("public_url")
+                    if isinstance(gen_url, str) and gen_url and gen_url not in site_photos:
+                        site_photos.append(gen_url)
+                        logger.info(
+                            "Generated %s preview image for place_id=%s using model=%s",
+                            role,
+                            payload.place.place_id,
+                            settings.demo_image_model,
+                        )
+                except (DemoMediaError, RuntimeError, ValueError) as exc:
+                    logger.warning(
+                        "Failed generating %s preview image for place_id=%s: %s",
+                        role,
+                        payload.place.place_id,
+                        exc,
+                    )
             precomputed_brand["site_photos"] = site_photos
 
         # 3. Synthesize grounded services + agency conversion copy via AI when configured
