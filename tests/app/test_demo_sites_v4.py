@@ -377,3 +377,34 @@ def test_media_prompts_vary_across_prospects_and_regenerations():
     )
     assert p1 != p2
     assert "restaurant" in p1.lower()
+
+
+def test_create_v4_demo_with_precomputed_brand_skips_scraping(monkeypatch, tmp_path):
+    def should_not_run(*a, **k):
+        raise AssertionError("extract_brand should not be called when precomputed_brand is provided")
+
+    monkeypatch.setattr(demo_sites_module, "extract_brand", should_not_run)
+    demo = DemoSiteService(V4Repo(), FakeDemoRepository()).create_demo(
+        "p1",
+        template_key="premium-v4-clean",
+        services=["Panel Upgrades"],
+        service_areas=["Vista"],
+        headline=None,
+        subheadline=None,
+        use_site_branding=False,
+        precomputed_brand={
+            "color": "#e63946",
+            "logo_url": "https://demo.example/_media/k/logo.png",
+            "logo_on_dark": True,
+            "source": "https://volt.example/",
+            "established_year": 1998,
+            "is_commercial": True,
+        },
+        media_root=tmp_path,
+        media_base_url="https://demo.example",
+    )
+    assert demo["brand_snapshot"]["logo_url"].endswith("logo.png")
+    assert demo["brand_snapshot"]["logo_on_dark"] is True
+    assert demo["brand_snapshot"]["palette"]["accent"] == "#e63946"
+    assert demo["source_snapshot"]["established_year"] == 1998
+    assert demo["source_snapshot"]["is_commercial"] is True

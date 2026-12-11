@@ -283,9 +283,18 @@ def generate_public_preview_pack(
         second_style = _SECOND_STYLE.get(primary_style, "bold")
         third_style = "architectural" if primary_style != "architectural" and second_style != "architectural" else "clean"
 
-        # Reuse extracted content & photos so options 2 & 3 render instantaneously without re-scraping
+        # Reuse extracted content, photos, brand & heritage so options 2 & 3 render instantaneously
         c_snap = first.get("content_snapshot") or {}
         b_snap = first.get("brand_snapshot") or {}
+        s_snap = first.get("source_snapshot") or {}
+        reused_brand: dict[str, Any] = {
+            "color": b_snap.get("brand_color"),
+            "logo_url": b_snap.get("logo_url"),
+            "logo_on_dark": bool(b_snap.get("logo_on_dark")),
+            "source": b_snap.get("brand_source"),
+            "established_year": s_snap.get("established_year"),
+            "is_commercial": bool(s_snap.get("is_commercial")),
+        }
 
         previews = [
             {
@@ -304,11 +313,13 @@ def generate_public_preview_pack(
                 service_areas=c_snap.get("service_areas") or [],
                 headline=c_snap.get("headline"),
                 subheadline=c_snap.get("subheadline"),
+                about=c_snap.get("about"),
                 hero_image_url=c_snap.get("hero_image_url"),
                 work_image_url=c_snap.get("work_image_url"),
                 secondary_image_url=c_snap.get("secondary_image_url"),
                 service_blurbs=c_snap.get("service_blurbs") or {},
-                use_site_branding=bool(b_snap.get("logo_url") or b_snap.get("brand_color")),
+                use_site_branding=False,
+                precomputed_brand=reused_brand,
                 media_root=root,
                 media_base_url=base_url,
             )

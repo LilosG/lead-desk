@@ -243,6 +243,7 @@ class DemoSiteService:
         about: str | None = None,
         service_blurbs: dict[str, str] | None = None,
         use_site_branding: bool = True,
+        precomputed_brand: dict[str, Any] | None = None,
         media_root: Path | None = None,
         media_base_url: str | None = None,
     ) -> dict[str, Any]:
@@ -302,8 +303,12 @@ class DemoSiteService:
                 "street": details.get("street"),
                 "address": details.get("formatted_address"),
             })
-            site_brand = self._site_brand(
-                prospect, place_id, enabled=use_site_branding, root=media_root, base_url=media_base_url,
+            site_brand = (
+                dict(precomputed_brand)
+                if precomputed_brand is not None
+                else self._site_brand(
+                    prospect, place_id, enabled=use_site_branding, root=media_root, base_url=media_base_url,
+                )
             )
             scraped_svcs = [s for s in (site_brand.get("scraped_services") or []) if s]
             if not explicit_services and scraped_svcs:
