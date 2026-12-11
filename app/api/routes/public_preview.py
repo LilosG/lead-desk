@@ -237,7 +237,7 @@ def _upsert_inbound_prospect(place: PublicPlacePayload, lead: PublicLeadContact)
                 cur.execute(
                     """
                     insert into prospect_workflow (place_id, status, notes, updated_at)
-                    values (%s, 'interested', %s, now())
+                    values (%s, 'qualified', %s, now())
                     on conflict (place_id) do update
                     set notes = concat_ws(E'\n', prospect_workflow.notes, excluded.notes),
                         updated_at = now()
