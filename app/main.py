@@ -9,8 +9,9 @@ from app.api.routes.auth import router as auth_router
 from app.api.routes.demo_sites import router as demo_sites_router
 from app.api.routes.integrations import router as integrations_router
 from app.api.routes.outreach import router as outreach_router
-from app.api.routes.suppression import router as suppression_router
 from app.api.routes.outreach_draft_sync import router as outreach_draft_sync_router
+from app.api.routes.public_preview import router as public_preview_router
+from app.api.routes.suppression import router as suppression_router
 from app.api.routes.sweeps import router as sweeps_router
 from app.core.auth import session_from_request
 from app.core.config import get_settings
@@ -45,6 +46,7 @@ PUBLIC_API_PATHS = {
     "/api/auth/session",
     "/api/auth/logout",
     "/api/integrations/gmail/callback",
+    "/api/public/preview-pack",
 }
 
 
@@ -74,6 +76,7 @@ app.include_router(outreach_draft_sync_router)
 app.include_router(audit_reports_router)
 app.include_router(demo_sites_router)
 app.include_router(integrations_router)
+app.include_router(public_preview_router)
 
 
 @app.get("/", include_in_schema=False)
