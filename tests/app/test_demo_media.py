@@ -168,3 +168,77 @@ def test_a_niche_without_its_own_scene_keeps_the_general_one():
         {"primary_type": "dentist", "vertical": "dentist"}, role="hero", direction=None,
     )
     assert "dental studio" in prompt
+
+
+def test_media_service_falls_back_to_businesses_row_when_worklist_missing(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from app.services import demo_media as dm_mod
+
+    class _FakeCursor:
+        def __init__(self, row):
+            self._row = row
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def execute(self, *args, **kwargs):
+            return None
+        def fetchone(self):
+            return self._row
+
+    class _FakeConn:
+        def __init__(self, row):
+            self._row = row
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def transaction(self):
+            return self
+        def cursor(self):
+            return _FakeCursor(self._row)
+
+    class _FakePool:
+        def __init__(self, row):
+            self._row = row
+        def connection(self):
+            return _FakeConn(self._row)
+
+    biz_row = {
+        "place_id": "ChIJa5GyjRdX2YARi0bxmt5W0eM",
+        "name": "POSTAL SYSTEMS",
+        "vertical": "supplier",
+        "primary_type": "supplier",
+        "city": "La Mesa",
+        "state": "CA",
+    }
+    prospect_repo = SimpleNamespace(
+        pool=_FakePool(biz_row),
+        get_prospect=lambda _pid: None,
+    )
+    media_repo = SimpleNamespace(
+        list_for_prospect=lambda _pid, limit=12: [],
+        create_media=lambda **kw: {**kw, "id": "m-1"},
+    )
+    monkeypatch.setattr(
+        dm_mod.DemoMediaService,
+        "_request_image",
+        staticmethod(lambda **kw: b"raw-bytes"),
+    )
+    monkeypatch.setattr(
+        dm_mod.DemoMediaService,
+        "_web_ready",
+        staticmethod(lambda b: b"webp-bytes"),
+    )
+
+    svc = dm_mod.DemoMediaService(prospect_repo, media_repo)  # type: ignore[arg-type]
+    res = svc.generate(
+        "ChIJa5GyjRdX2YARi0bxmt5W0eM",
+        role="hero",
+        api_key="test-key",
+        model="google/gemini-2.5-flash-image",
+        root=tmp_path,
+        base_url="https://preview.lilosgrowth.com",
+    )
+    assert res["public_url"].startswith("https://preview.lilosgrowth.com/_media/")
+    assert res["public_url"].endswith(".webp")

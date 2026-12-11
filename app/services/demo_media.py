@@ -225,6 +225,18 @@ class DemoMediaService:
         if role not in VALID_ROLES:
             raise DemoMediaError("invalid demo image role")
         prospect = self.prospect_repository.get_prospect(place_id)
+        if prospect is None and getattr(self.prospect_repository, "pool", None) is not None:
+            with self.prospect_repository.pool.connection() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        select place_id, name, vertical, primary_type, city, state, formatted_address
+                        from businesses
+                        where place_id = %s
+                        """,
+                        (place_id,),
+                    )
+                    prospect = cur.fetchone()
         if prospect is None:
             raise DemoMediaError("prospect not found")
         if not api_key:
